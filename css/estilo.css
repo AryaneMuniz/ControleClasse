@@ -151,7 +151,6 @@ label.botao { margin: 4px 0; }
 .linha select { grid-area: obs; margin-left: 8px; width: calc(100% - 8px); }
 .linha input[data-campo=n] { grid-area: nota; margin-left: 8px; width: calc(100% - 8px); }
 .linha.marcada .nome { color: var(--margem); }
-.linha.ausente .nome { color: var(--apagado); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .linha.ausente select, .linha.ausente input[data-campo=n] { display: none; }
 @media (max-width: 520px) {
   .linha { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "num nome nome" ". p f" ". obs obs" ". nota nota"; }
