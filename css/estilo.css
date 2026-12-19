@@ -234,11 +234,11 @@ nav a { font-size: 15px; padding-inline: 2px; }
 .placar.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 520px) { .placar.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 h3 { font: 800 19px/1.1 "Baloo 2", "Nunito", sans-serif; margin: 22px 0 8px; }
-.barra { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 10px 0; }
-.barra span { font-weight: 700; display: grid; }
-.barra small { font-weight: 600; color: var(--apagado); font-size: 14px; }
-.barra b { font: 800 20px/1 "Baloo 2", sans-serif; color: var(--azul); align-self: center; }
-.barra i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--azul); min-width: 4px; }
+.medida { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 10px 0; }
+.medida span { font-weight: 700; display: grid; }
+.medida small { font-weight: 600; color: var(--apagado); font-size: 14px; }
+.medida b { font: 800 20px/1 "Baloo 2", sans-serif; color: var(--azul); align-self: center; }
+.medida i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--azul); min-width: 4px; }
 .aluno-at b { color: var(--margem); }
 .aluno-at i { background: var(--margem); }
 .todos { margin-top: 18px; }
@@ -272,3 +272,36 @@ th { font-size: 13px; color: var(--apagado); }
   body[data-tela=inicio] .aviso-copia { grid-column: 1 / -1; }
   body[data-tela=mensagens] .msgs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- Estatísticas e ficha do aluno ---------- */
+.titulo-estat { margin-top: 0; }
+.segmento.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 6px 0 12px; }
+.segmento.cinco span { font-size: 14px; min-height: 40px; padding: 0 2px; }
+.duas-datas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-bottom: 8px; }
+.duas-datas label { margin-top: 0; }
+.duas-datas input { width: 100%; }
+a.medida { color: inherit; text-decoration: none; padding: 4px 0; border-radius: 8px; }
+a.medida span { text-decoration: underline; text-decoration-color: var(--pauta); text-underline-offset: 3px; }
+td a { color: var(--azul); font-weight: 700; }
+.evolucao { display: grid; gap: 10px; }
+.ev { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 2px 10px; align-items: center; }
+.ev > span { font-weight: 800; grid-row: span 2; }
+.ev-barras { display: grid; gap: 3px; }
+.ev-barras i { height: 8px; border-radius: 4px; min-width: 3px; }
+.ev-barras .pres { background: var(--azul); }
+.ev-barras .dev { background: var(--margem); }
+.ev small { color: var(--apagado); font-weight: 600; font-size: 13px; }
+.voltar { display: inline-flex; align-items: center; gap: 4px; color: var(--azul); font-weight: 700; text-decoration: none; min-height: 44px; margin: -8px 0 4px; }
+.faixa { display: flex; flex-wrap: wrap; gap: 4px; }
+.faixa i, .chave i { width: 18px; height: 18px; border-radius: 4px; display: inline-block; }
+.faixa .ok, .chave .ok { background: var(--azul); }
+.faixa .obs, .chave .obs { background: var(--margem); }
+.faixa .falta, .chave .falta { background: transparent; border: 2px solid var(--apagado); }
+.chave { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--apagado); font-size: 14px; font-weight: 600; }
+.chave span { display: inline-flex; align-items: center; gap: 6px; }
+.chave i { width: 14px; height: 14px; }
+.registros { display: grid; }
+.reg { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1.5px solid var(--pauta); }
+.reg span { font-weight: 700; display: grid; }
+.reg small { font-weight: 600; color: var(--apagado); }
+@media (max-width: 420px) { .segmento.cinco span { font-size: 13px; } }

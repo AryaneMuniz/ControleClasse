@@ -2,19 +2,23 @@
 // #mensagens, #turma) e reage aos toques. As telas são desenhadas pelo telas.js.
 
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
-import { telaConfig, telaInicio, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, esc } from "./telas.js";
+import { telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
+import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { OUTRA, OBS_FIXAS } from "./textos.js";
 
 let E = carregar() || vazio();
 let dia = hojeISO();
 const app = document.getElementById("app");
 const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
-let mes = hojeISO().slice(0, 7); // mês do resumo no Início
+let perRef = hojeISO();                 // dia de referência do período das estatísticas
+let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" escolhidas
+const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
 const turma = () => E.turmas.find((t) => t.id === E.turmaAtual) || E.turmas[0];
 const telaAtual = () => {
   if (!E.turmas.length) return "config";
   const h = location.hash.slice(1);
+  if (h.startsWith("aluno-")) return "aluno";
   return TELAS.includes(h) ? h : "inicio";
 };
 
@@ -29,7 +33,7 @@ function desenhar() {
   const t = turma();
   const hoje = hojeISO();
   document.body.dataset.tela = tela;
-  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + tela ? "page" : "false"));
+  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + (tela === "aluno" ? "inicio" : tela) ? "page" : "false"));
 
   const sel = document.getElementById("turmaSel");
   sel.innerHTML = E.turmas.map((x) => `<option value="${x.id}"${x.id === t?.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
@@ -37,7 +41,8 @@ function desenhar() {
   if (tela === "chamada") preencherInicio(t, hoje);
   app.innerHTML =
     tela === "config" ? telaConfig(E) :
-    tela === "inicio" ? telaInicio(E, t, hoje, mes) :
+    tela === "inicio" ? telaInicio(E, t, hoje, per()) :
+    tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
     tela === "chamada" ? telaChamada(E, t, dia, hoje) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
     tela === "ajustes" ? telaAjustes(E) :
@@ -192,11 +197,10 @@ const acoes = {
     E.turmaAtual = E.turmas[0]?.id ?? null;
     guardar(); desenhar();
   },
-  mes(b) {
-    const [a, m] = mes.split("-").map(Number);
-    const d = new Date(a, m - 1 + Number(b.dataset.n), 1);
-    mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    desenhar();
+  perMover(b) { perRef = moverPeriodo(E.aj.periodo, perRef, Number(b.dataset.n)); desenhar(); },
+  copiarFicha(b) {
+    const t = turma(), al = t.alunos.find((x) => x.id === b.dataset.id), p = per();
+    copiar(textoFicha({ aluno: al, turma: t.nome, periodo: p, ficha: fichaAluno(E.chamadas[t.id], al, p.de, p.ate, (r) => efetivos(E, r)) }));
   },
   textosOriginais(b) {
     E.aj[b.dataset.qual] = structuredClone(padroesAjustes()[b.dataset.qual]);
@@ -238,7 +242,7 @@ app.addEventListener("change", (e) => {
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
   if (el.dataset.aj) {
-    E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : el.dataset.aj === "lembrarBackup" ? Number(el.value) : el.value;
+    E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : /^(lembrarBackup|inicioLetivo)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
     guardar(); return;
   }
   if (el.dataset.modelo && (el.type === "checkbox" || el.tagName === "SELECT")) {
@@ -246,6 +250,8 @@ app.addEventListener("change", (e) => {
     E.aj[a][k] = el.type === "checkbox" ? el.checked : el.value;
     guardar(); atualizarPrevia(); return;
   }
+  if (el.name === "perTipo") { E.aj.periodo = el.value; guardar(); desenhar(); return; }
+  if (el.id === "perDe" || el.id === "perAte") { perOutro[el.id === "perDe" ? "de" : "ate"] = el.value; desenhar(); return; }
   if (el.name === "ajTema" || el.name === "ajLetra") {
     E.aj[el.name === "ajTema" ? "tema" : "letra"] = el.value;
     guardar(); aplicarAparencia(); return;

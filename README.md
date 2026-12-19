@@ -4,15 +4,16 @@ Chamada do dever de casa no celular ou tablet, com rascunho das mensagens para a
 
 ## Como funciona
 
+0. **Início**: o dia de hoje e as estatísticas da turma por mês, bimestre, semestre, ano letivo ou datas escolhidas (presença, dever, observações, quem precisa de atenção). Tocando no nome do aluno abre a ficha dele, com o dia a dia e um resumo para copiar.
 1. **Turma**: no primeiro acesso, a professora escreve como assina, o nome da turma e a lista de alunos (pode colar a lista inteira). A lista fica sempre em ordem alfabética.
 2. **Chamada**: para cada aluno, as caixinhas *Presente* e *Fez o dever*, e um menu de observações (*Não fez a lição de casa*, *Caderno incompleto*, outras que a professora cadastrar, ou *Outra (escrever)*).
 3. **Mensagens**: o app monta um rascunho para cada aluno com observação. A professora pode editar, depois toca em *Copiar* (ou *Enviar*, no celular) e cola no ClassApp. Embaixo fica a mensagem geral do dia, para a direção.
 
-Também dá para ter várias turmas, rever chamadas de outros dias e baixar ou restaurar uma cópia de segurança.
+Também dá para ter várias turmas e rever chamadas de outros dias. Em **Ajustes** (engrenagem no topo) ficam a assinatura, como a chamada começa, as colunas, o mês de início do ano letivo, as observações, os textos das mensagens, tema, tamanho da letra e a cópia de segurança.
 
 ## Privacidade
 
-Os dados (nomes, chamadas, mensagens) ficam **só no aparelho**, no armazenamento do navegador. Nada vai para a internet nem para este repositório, que guarda apenas o código. Para trocar de aparelho, use *Turma › Cópia de segurança*.
+Os dados (nomes, chamadas, mensagens) ficam **só no aparelho**, no armazenamento do navegador. Nada vai para a internet nem para este repositório, que guarda apenas o código. Para trocar de aparelho, use *Ajustes › Cópia de segurança*.
 
 > No iPhone, o app instalado na Tela de Início tem um armazenamento separado do Safari. Configure depois de instalar, ou restaure a cópia de segurança.
 

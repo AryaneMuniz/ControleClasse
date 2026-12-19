@@ -5,7 +5,7 @@
 import { chamadaDe, diasComChamada } from "./dados.js";
 import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral } from "./textos.js";
 import { icone } from "./icones.js";
-import { resumoMes } from "./resumo.js";
+import { resumoPeriodo, fichaAluno, TIPOS_PERIODO } from "./resumo.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -225,6 +225,8 @@ export function telaAjustes(E) {
     ${caixa("aj-colunaFez", 'Mostrar a caixinha "Fez o dever"', a.colunaFez)}
     ${caixa("aj-colunaNota", "Mostrar o campo de complemento", a.colunaNota)}
     ${caixa("aj-faltasPadrao", 'Já deixar marcado "Avisar também quem faltou"', a.faltasPadrao)}
+    <label for="aj-inicioLetivo">O ano letivo começa em (para bimestre, semestre e ano)</label>
+    <select id="aj-inicioLetivo" data-aj="inicioLetivo">${opcoes(["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"].map((n, i) => [i + 1, n[0].toUpperCase() + n.slice(1)]), a.inicioLetivo)}</select>
     <p class="dica">Sem a caixinha "Fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
   </section>
 
@@ -293,12 +295,35 @@ export function telaAjustes(E) {
   </section>`;
 }
 
-// ---------- Início (resumo) ----------
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const nomeMes = (mes) => { const [a, m] = mes.split("-").map(Number); const n = MESES[m - 1]; return `${n[0].toUpperCase() + n.slice(1)} de ${a}`; };
+// ---------- Início (resumo + estatísticas) ----------
+const CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const pct = (x) => Math.round(x * 100) + "%";
+const mesCurto = (m) => { const [a, n] = m.split("-").map(Number); return `${CURTO[n - 1]}/${String(a).slice(2)}`; };
 
-export function telaInicio(E, t, hoje, mes) {
+// Seletor de período (mesmo nas estatísticas da turma e na ficha do aluno)
+function seletorPeriodo(p) {
+  return `
+  <div class="segmento cinco periodos" role="radiogroup" aria-label="Período">
+    ${Object.entries(TIPOS_PERIODO).map(([k, t]) => `<label><input type="radio" name="perTipo" value="${k}"${p.tipo === k ? " checked" : ""}><span>${t}</span></label>`).join("")}
+  </div>
+  ${p.tipo === "outro" ? `
+  <div class="duas-datas">
+    <div><label for="perDe">De</label><input type="date" id="perDe" value="${p.de}"></div>
+    <div><label for="perAte">Até</label><input type="date" id="perAte" value="${p.ate}"></div>
+  </div>` : `
+  <div class="mes">
+    <button class="icone-bt" data-acao="perMover" data-n="-1" aria-label="Período anterior">${icone("esq")}</button>
+    <h2>${esc(p.rotulo)}</h2>
+    <button class="icone-bt" data-acao="perMover" data-n="1" aria-label="Próximo período">${icone("dir")}</button>
+  </div>`}`;
+}
+
+const partesAluno = (x) => [
+  x.naoFez && `${x.naoFez}× não fez`, x.incompleto && `${x.incompleto}× incompleto`,
+  x.outras && `${x.outras}× outra obs.`, x.faltas && `${x.faltas} falta${x.faltas > 1 ? "s" : ""}`,
+].filter(Boolean).join(" · ");
+
+export function telaInicio(E, t, hoje, p) {
   const lista = ativos(t);
   const c = E.chamadas[t.id]?.[hoje];
   const regsHoje = efetivos(E, c?.r || {});
@@ -306,13 +331,10 @@ export function telaInicio(E, t, hoje, mes) {
   const rsHoje = resumo(lista, regsHoje);
   const envios = feita ? paraMandar(lista, regsHoje, c.faltas) : [];
   const faltamMandar = envios.filter((x) => !c.m[x.aluno.id]?.env).length;
-  const r = resumoMes(E.chamadas[t.id], lista, mes, (regs) => efetivos(E, regs));
+  const r = resumoPeriodo(E.chamadas[t.id], lista, p.de, p.ate, (regs) => efetivos(E, regs));
   const maxObs = r.porObs[0]?.[1] || 1;
-  const maxAt = r.atencao[0] ? r.atencao[0].naoFez + r.atencao[0].incompleto + r.atencao[0].outras + r.atencao[0].faltas : 1;
-  const partes = (x) => [
-    x.naoFez && `${x.naoFez}× não fez`, x.incompleto && `${x.incompleto}× incompleto`,
-    x.outras && `${x.outras}× outra obs.`, x.faltas && `${x.faltas} falta${x.faltas > 1 ? "s" : ""}`,
-  ].filter(Boolean).join(" · ");
+  const tot = (x) => x.naoFez + x.incompleto + x.outras + x.faltas;
+  const maxAt = r.atencao[0] ? tot(r.atencao[0]) : 1;
 
   return `
   ${avisoCopia(E, hoje)}
@@ -333,31 +355,74 @@ export function telaInicio(E, t, hoje, mes) {
       <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>`}
   </section>
 
-  <section class="folha">
-    <div class="mes">
-      <button class="icone-bt" data-acao="mes" data-n="-1" aria-label="Mês anterior">${icone("esq")}</button>
-      <h2>${nomeMes(mes)}</h2>
-      <button class="icone-bt" data-acao="mes" data-n="1" aria-label="Próximo mês">${icone("dir")}</button>
-    </div>
-    ${r.dias ? `
+  <section class="folha estat">
+    <h2 class="titulo-estat">Estatísticas da turma</h2>
+    ${seletorPeriodo(p)}
+    ${r.aulas ? `
     <div class="placar quatro">
-      <div><b>${r.dias}</b><span>dia${r.dias > 1 ? "s" : ""} de chamada</span></div>
+      <div><b>${r.aulas}</b><span>aula${r.aulas > 1 ? "s" : ""} com chamada</span></div>
       <div><b>${pct(r.presenca)}</b><span>de presença</span></div>
       <div><b>${pct(r.dever)}</b><span>fizeram o dever</span></div>
       <div class="destaque"><b>${r.observacoes}</b><span>observações</span></div>
     </div>
-    ${r.porObs.length ? `<h3>Observações do mês</h3>
-      ${r.porObs.map(([n, v]) => `<div class="barra"><span>${esc(n)}</span><b>${v}</b><i style="width:${(v / maxObs) * 100}%"></i></div>`).join("")}` : ""}
+    ${r.porMes.length > 1 ? `<h3>Mês a mês</h3>
+      <div class="evolucao">
+        ${r.porMes.map((m) => `<div class="ev">
+          <span>${mesCurto(m.mes)}</span>
+          <div class="ev-barras"><i class="pres" style="width:${m.presenca * 100}%"></i><i class="dev" style="width:${m.dever * 100}%"></i></div>
+          <small>${pct(m.presenca)} presença · ${pct(m.dever)} dever</small>
+        </div>`).join("")}
+      </div>` : ""}
+    ${r.porObs.length ? `<h3>Observações</h3>
+      ${r.porObs.map(([n, v]) => `<div class="medida"><span>${esc(n)}</span><b>${v}</b><i style="width:${(v / maxObs) * 100}%"></i></div>`).join("")}` : ""}
     <h3>Precisam de atenção</h3>
-    ${r.atencao.length ? r.atencao.slice(0, 8).map((x) => {
-      const tot = x.naoFez + x.incompleto + x.outras + x.faltas;
-      return `<div class="barra aluno-at"><span>${esc(x.aluno.nome)}<small>${partes(x)}</small></span><b>${tot}</b><i style="width:${(tot / maxAt) * 100}%"></i></div>`;
-    }).join("") : `<p class="dica">Ninguém com observação ou falta neste mês.</p>`}
-    <details class="todos"><summary>Todos os alunos no mês</summary>
+    ${r.atencao.length ? r.atencao.slice(0, 8).map((x) => `
+      <a class="medida aluno-at" href="#aluno-${x.aluno.id}"><span>${esc(x.aluno.nome)}<small>${partesAluno(x)}</small></span><b>${tot(x)}</b><i style="width:${(tot(x) / maxAt) * 100}%"></i></a>`).join("")
+      : `<p class="dica">Ninguém com observação ou falta neste período.</p>`}
+    <details class="todos" open><summary>Todos os alunos</summary>
       <div class="scroll"><table>
-        <thead><tr><th>Aluno</th><th>Faltas</th><th>Não fez</th><th>Incompl.</th><th>Outras</th></tr></thead>
-        <tbody>${r.alunos.map((x) => `<tr><td>${esc(x.aluno.nome)}</td><td>${x.faltas}</td><td>${x.naoFez}</td><td>${x.incompleto}</td><td>${x.outras}</td></tr>`).join("")}</tbody>
+        <thead><tr><th>Aluno</th><th>Presença</th><th>Dever</th><th>Faltas</th><th>Obs.</th></tr></thead>
+        <tbody>${r.alunos.map((x) => `<tr><td><a href="#aluno-${x.aluno.id}">${esc(x.aluno.nome)}</a></td><td>${pct(x.presenca)}</td><td>${pct(x.dever)}</td><td>${x.faltas}</td><td>${x.obs}</td></tr>`).join("")}</tbody>
       </table></div>
-    </details>` : `<p class="dica">Nenhuma chamada neste mês ainda.</p>`}
+      <p class="dica">Toque no nome para ver a ficha do aluno.</p>
+    </details>` : `<p class="dica">Nenhuma chamada neste período ainda.</p>`}
+  </section>`;
+}
+
+// ---------- Ficha do aluno ----------
+export function telaAluno(E, t, aluno, p) {
+  const f = fichaAluno(E.chamadas[t.id], aluno, p.de, p.ate, (regs) => efetivos(E, regs));
+  const marcas = f.registros.map((x) => {
+    const cls = x.s.tipo === "falta" ? "falta" : x.s.tipo === "obs" ? "obs" : "ok";
+    const txt = x.s.tipo === "falta" ? "faltou" : x.s.tipo === "obs" ? x.s.obs : "fez o dever";
+    return `<i class="${cls}" title="${dataBR(x.data).slice(0, 5)}: ${esc(txt)}"></i>`;
+  }).join("");
+  const regs = f.registros.filter((x) => x.s.tipo !== "ok").reverse();
+  const barra = (rot, v, cls = "") => `<div class="medida ${cls}"><span>${rot}</span><b>${v}</b><i style="width:${f.dias ? (v / f.dias) * 100 : 0}%"></i></div>`;
+  return `
+  <section class="folha">
+    <a class="voltar" href="#inicio">${icone("esq")} Início</a>
+    <h1>${esc(aluno.nome)}</h1>
+    <p class="data-hoje">${esc(t.nome)}${aluno.ativo === false ? " · saiu da turma" : ""}</p>
+    ${seletorPeriodo(p)}
+    ${f.dias ? `
+    <div class="placar quatro">
+      <div><b>${pct(f.presenca)}</b><span>de presença</span></div>
+      <div><b>${pct(f.dever)}</b><span>fez o dever</span></div>
+      <div><b>${f.faltas}</b><span>falta${f.faltas === 1 ? "" : "s"}</span></div>
+      <div class="destaque"><b>${f.obs}</b><span>observaç${f.obs === 1 ? "ão" : "ões"}</span></div>
+    </div>
+    <h3>Dia a dia</h3>
+    <div class="faixa" aria-label="Cada quadrado é uma aula">${marcas}</div>
+    <p class="chave"><span><i class="ok"></i> fez o dever</span><span><i class="obs"></i> observação</span><span><i class="falta"></i> faltou</span></p>
+    <h3>Quantas vezes</h3>
+    ${barra("Não fez a lição de casa", f.naoFez, "aluno-at")}
+    ${barra("Caderno incompleto", f.incompleto, "aluno-at")}
+    ${barra("Outras observações", f.outras)}
+    ${barra("Faltas", f.faltas)}
+    <h3>Registros</h3>
+    ${regs.length ? `<div class="registros">${regs.map((x) => `<div class="reg"><b>${dataBR(x.data).slice(0, 5)}</b><span>${x.s.tipo === "falta" ? "Faltou" : esc(x.s.obs)}${x.nota ? `<small>${esc(x.nota)}</small>` : ""}</span></div>`).join("")}</div>` : `<p class="dica">Nenhuma observação nem falta neste período.</p>`}
+    <div class="atalhos"><button class="botao" data-acao="copiarFicha" data-id="${aluno.id}">${icone("copiar")} Copiar resumo do aluno</button></div>
+    ` : `<p class="dica">Nenhuma chamada neste período.</p>`}
   </section>`;
 }
