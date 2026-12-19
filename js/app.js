@@ -4,6 +4,7 @@
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
 import { telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
+import { relatorio } from "./relatorio.js";
 import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
 
 let E = carregar() || vazio();
@@ -12,6 +13,7 @@ const app = document.getElementById("app");
 const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
 let perRef = hojeISO();                 // dia de referência do período das estatísticas
 let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" escolhidas
+let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
 const turma = () => E.turmas.find((t) => t.id === E.turmaAtual) || E.turmas[0];
@@ -41,7 +43,7 @@ function desenhar() {
   if (tela === "chamada") preencherInicio(t, hoje);
   app.innerHTML =
     tela === "config" ? telaConfig(E) :
-    tela === "inicio" ? telaInicio(E, t, hoje, per()) :
+    tela === "inicio" ? telaInicio(E, t, hoje, per(), rel) :
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
     tela === "chamada" ? telaChamada(E, t, dia, hoje) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
@@ -202,6 +204,14 @@ const acoes = {
     const t = turma(), al = t.alunos.find((x) => x.id === b.dataset.id), p = per();
     copiar(textoFicha({ aluno: al, turma: t.nome, periodo: p, ficha: fichaAluno(E.chamadas[t.id], al, p.de, p.ate, (r) => efetivos(E, r)) }));
   },
+  baixarRelatorio(b) {
+    const alcance = b.dataset.alcance || rel.alcance;
+    const alunoId = b.dataset.id || rel.aluno;
+    if (alcance === "aluno" && !alunoId) { avisar("Escolha o aluno primeiro."); document.getElementById("relAluno")?.focus(); return; }
+    const r = relatorio({ E, alcance, turmaId: turma().id, alunoId, p: per(), ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
+    baixarArquivo(r.nome, r.html, "text/html");
+    avisar("Relatório baixado. Abra o arquivo para ver ou imprimir.");
+  },
   textosOriginais(b) {
     E.aj[b.dataset.qual] = structuredClone(padroesAjustes()[b.dataset.qual]);
     guardar(); desenhar();
@@ -219,14 +229,19 @@ const acoes = {
     E.aj.ultimoBackup = hojeISO();
     guardar();
     setTimeout(desenhar, 300);
-    const blob = new Blob([JSON.stringify(E, null, 1)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `controle-de-classe-${hojeISO()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    baixarArquivo(`controle-de-classe-${hojeISO()}.json`, JSON.stringify(E, null, 1), "application/json");
   },
 };
+
+function baixarArquivo(nome, texto, tipo) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type: tipo + ";charset=utf-8" }));
+  a.download = nome;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 const linhas = (txt) => txt.split(/\r?\n/).map((s) => s.replace(/^\s*\d+[.)-]?\s+/, "").trim()).filter(Boolean);
 
@@ -250,6 +265,8 @@ app.addEventListener("change", (e) => {
     E.aj[a][k] = el.type === "checkbox" ? el.checked : el.value;
     guardar(); atualizarPrevia(); return;
   }
+  if (el.name === "relAlcance") { rel.alcance = el.value; desenhar(); return; }
+  if (el.id === "relAluno") { rel.aluno = el.value; return; }
   if (el.name === "perTipo") { E.aj.periodo = el.value; guardar(); desenhar(); return; }
   if (el.id === "perDe" || el.id === "perAte") { perOutro[el.id === "perDe" ? "de" : "ate"] = el.value; desenhar(); return; }
   if (el.name === "ajTema" || el.name === "ajLetra") {

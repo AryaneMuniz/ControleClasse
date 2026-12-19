@@ -1,0 +1,44 @@
+// Rodar: node --test testes/   (nomes inventados: o repositório é público)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { relatorio } from "../js/relatorio.js";
+import { periodo } from "../js/resumo.js";
+
+const E = {
+  professora: "Prof. Teste",
+  turmas: [
+    { id: "t1", nome: "3º ano B", alunos: [{ id: "a1", nome: "Zé <Teste>", ativo: true }, { id: "a2", nome: "Ana Exemplo", ativo: true }] },
+    { id: "t2", nome: "5º ano C", alunos: [{ id: "b1", nome: "Caio Modelo", ativo: true }] },
+  ],
+  chamadas: {
+    t1: {
+      "2026-03-02": { r: { a1: { p: true, f: false, o: "Não fez a lição de casa", n: "" }, a2: { p: true, f: true, o: "", n: "" } } },
+      "2026-04-06": { r: { a1: { p: false, f: false, o: "", n: "" }, a2: { p: true, f: true, o: "", n: "" } } },
+    },
+    t2: {},
+  },
+};
+const bim = periodo("bimestre", "2026-03-10", 2);
+
+test("relatório da turma", () => {
+  const r = relatorio({ E, alcance: "turma", turmaId: "t1", p: bim, hoje: "2026-04-10" });
+  assert.equal(r.nome, "relatorio-3-ano-b-1-bimestre-de-2026-fev-mar.html");
+  assert.match(r.html, /^<!DOCTYPE html>/);
+  assert.match(r.html, /Zé &lt;Teste&gt;/);       // nome escapado
+  assert.doesNotMatch(r.html, /<Teste>/);
+  assert.match(r.html, /Não fez a lição de casa/);
+  assert.doesNotMatch(r.html, /06\/04/);           // abril fica fora do 1º bimestre (fev–mar)
+});
+
+test("relatório do aluno e geral", () => {
+  const sem = periodo("semestre", "2026-03-10", 2);
+  const a = relatorio({ E, alcance: "aluno", turmaId: "t1", alunoId: "a1", p: sem, hoje: "2026-04-10" });
+  assert.match(a.html, /Faltou/);
+  assert.match(a.html, /02\/03\/2026/);
+  assert.match(a.nome, /^relatorio-ze-teste-1-semestre/);
+  const g = relatorio({ E, alcance: "geral", p: sem, hoje: "2026-04-10" });
+  assert.match(g.html, /Todas as turmas/);
+  assert.match(g.html, /5º ano C/);
+  assert.match(g.html, /Nenhuma chamada neste período/);
+  assert.throws(() => relatorio({ E, alcance: "aluno", turmaId: "t1", alunoId: "x", p: sem, hoje: "2026-04-10" }));
+});

@@ -322,7 +322,7 @@ const partesAluno = (x) => [
   x.outras && `${x.outras}× outra obs.`, x.faltas && `${x.faltas} falta${x.faltas > 1 ? "s" : ""}`,
 ].filter(Boolean).join(" · ");
 
-export function telaInicio(E, t, hoje, p) {
+export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" }) {
   const lista = ativos(t);
   const c = E.chamadas[t.id]?.[hoje];
   const regsHoje = efetivos(E, c?.r || {});
@@ -385,6 +385,27 @@ export function telaInicio(E, t, hoje, p) {
       </table></div>
       <p class="dica">Toque no nome para ver a ficha do aluno.</p>
     </details>` : `<p class="dica">Nenhuma chamada neste período ainda.</p>`}
+  </section>
+  ${blocoRelatorio(E, t, p, rel)}`;
+}
+
+// ---------- Relatório para baixar (turma, aluno ou todas as turmas) ----------
+function blocoRelatorio(E, t, p, rel) {
+  const op = (v, rot) => `<label><input type="radio" name="relAlcance" value="${v}"${rel.alcance === v ? " checked" : ""}><span>${rot}</span></label>`;
+  const alunos = [...t.alunos].sort(porNome);
+  return `
+  <section class="folha relatorio">
+    <h2>Baixar relatório</h2>
+    <p class="dica">Período: <b>${esc(p.rotulo)}</b> (o mesmo das estatísticas; troque lá em cima entre mês, bimestre, semestre, ano ou datas).</p>
+    <div class="segmento" role="radiogroup" aria-label="Relatório de">
+      ${op("turma", "Turma")}${op("aluno", "Aluno")}${op("geral", "Geral")}
+    </div>
+    ${rel.alcance === "aluno" ? `
+    <label for="relAluno">Aluno</label>
+    <select id="relAluno"><option value="">Escolha o aluno</option>${alunos.map((a) => `<option value="${a.id}"${rel.aluno === a.id ? " selected" : ""}>${esc(a.nome)}${a.ativo === false ? " (saiu)" : ""}</option>`).join("")}</select>` : ""}
+    <p class="dica">${rel.alcance === "geral" ? `Todas as turmas (${E.turmas.length}), uma depois da outra, com um quadro comparando.` : rel.alcance === "aluno" ? "Números do aluno e cada dia de aula, com as observações." : `Números de ${esc(t.nome)}, mês a mês, observações e a tabela de todos os alunos.`}</p>
+    <div class="atalhos"><button class="botao" data-acao="baixarRelatorio">${icone("baixar")} Baixar relatório</button></div>
+    <p class="dica">O arquivo abre no navegador. Lá dentro tem o botão para imprimir ou salvar em PDF.</p>
   </section>`;
 }
 
@@ -421,7 +442,7 @@ export function telaAluno(E, t, aluno, p) {
     ${barra("Faltas", f.faltas)}
     <h3>Registros</h3>
     ${regs.length ? `<div class="registros">${regs.map((x) => `<div class="reg"><b>${dataBR(x.data).slice(0, 5)}</b><span>${x.s.tipo === "falta" ? "Faltou" : esc(x.s.obs)}${x.nota ? `<small>${esc(x.nota)}</small>` : ""}</span></div>`).join("")}</div>` : `<p class="dica">Nenhuma observação nem falta neste período.</p>`}
-    <div class="atalhos"><button class="botao" data-acao="copiarFicha" data-id="${aluno.id}">${icone("copiar")} Copiar resumo do aluno</button></div>
+    <div class="atalhos"><button class="botao" data-acao="copiarFicha" data-id="${aluno.id}">${icone("copiar")} Copiar resumo do aluno</button><button class="botao claro" data-acao="baixarRelatorio" data-alcance="aluno" data-id="${aluno.id}">${icone("baixar")} Baixar relatório</button></div>
     ` : `<p class="dica">Nenhuma chamada neste período.</p>`}
   </section>`;
 }
