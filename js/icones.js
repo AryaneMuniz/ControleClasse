@@ -1,0 +1,15 @@
+// icones.js — ícones de linha em SVG (a cor segue o texto, por causa do currentColor).
+const D = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  copiar: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  compartilhar: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6"/>',
+  refazer: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  lixo: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  cima: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  baixar: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/>',
+};
+
+export function icone(nome) {
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${D[nome] || ""}</svg>`;
+}

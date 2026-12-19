@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <!-- Largura real do celular; viewport-fit=cover + env(safe-area) no CSS para o iPhone -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b4c">
+  <title>Controle de Classe</title>
+  <!-- Instalar como app: nome, ícone e "abrir sem a barra do navegador" -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icones/icone.svg">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Controle de Classe">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <!-- Fontes: se estiver sem internet, o app usa as do aparelho -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"></span>
+      <strong>Controle de Classe</strong>
+      <label for="turmaSel" class="oculto">Turma</label>
+      <select id="turmaSel"></select>
+    </div>
+    <nav aria-label="Telas">
+      <a href="#chamada">Chamada</a>
+      <a href="#mensagens">Mensagens</a>
+      <a href="#turma">Turma</a>
+    </nav>
+  </header>
+
+  <!-- As telas são desenhadas aqui dentro pelo app.js -->
+  <main id="app"><p class="carregando">Carregando…</p></main>
+
+  <!-- Fica fora das telas para continuar existindo quando elas são redesenhadas -->
+  <input type="file" id="arquivoBackup" accept=".json,application/json" class="oculto">
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <p></p>
+      <div class="acoes">
+        <button class="botao claro" value="nao">Cancelar</button>
+        <button class="botao" value="ok">Sim</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="aviso" role="status" aria-live="polite"></div>
+</body>
+</html>

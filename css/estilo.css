@@ -1,0 +1,214 @@
+/* estilo.css — visual de caderno: folha branca com pauta, margem vermelha,
+   tinta azul-escura e vermelho para o que precisa de atenção.
+   light-dark(claro, escuro) troca sozinho conforme o modo do aparelho. */
+
+:root {
+  color-scheme: light dark;
+  --fundo: light-dark(#e9edf6, #0a0f24);
+  --folha: light-dark(#ffffff, #131a36);
+  --tinta: light-dark(#0f1a3d, #e8ebf5);
+  --apagado: light-dark(#5b6382, #9aa3c0);
+  --azul: light-dark(#13296b, #9fb2f2);
+  --azul-forte: #0d1b4c;
+  --pauta: light-dark(#d6ddef, #243058);
+  --margem: light-dark(#d62839, #ff6b78);
+  --vermelho: #d62839;
+  --marca: light-dark(#fde2e4, #4a1620);
+  --borda: light-dark(#c6cfe6, #2f3a66);
+  --campo: light-dark(#f6f8fc, #0d1330);
+  --raio: 12px;
+  --topo: env(safe-area-inset-top, 0px);
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--tinta);
+  font: 16px/1.5 "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-x: clip;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+h1, h2, h3, .marca strong { font-family: "Baloo 2", "Nunito", system-ui, sans-serif; line-height: 1.05; margin: 0; }
+h1 { font-size: clamp(28px, 6vw, 40px); font-weight: 800; }
+h2 { font-size: 22px; font-weight: 800; margin: 26px 0 10px; }
+h2 small { font: 600 15px "Nunito", sans-serif; color: var(--apagado); margin-left: 6px; }
+h3 { font-size: 19px; font-weight: 600; }
+p { margin: 6px 0 14px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ic { width: 20px; height: 20px; flex: none; }
+
+/* ---------- Barra do topo ---------- */
+.barra {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--azul-forte); color: #fff;
+  padding: calc(var(--topo) + 10px) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+.marca { display: flex; align-items: center; gap: 10px; max-width: 980px; margin: 0 auto; flex-wrap: wrap; }
+.marca strong { font-size: 24px; font-weight: 800; margin-right: auto; }
+.logo {
+  width: 30px; height: 30px; border-radius: 8px; flex: none;
+  background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><path d="M9 0v30" stroke="%23d62839" stroke-width="2"/><path d="M0 10h30M0 18h30M0 26h30" stroke="%23c9d6f2" stroke-width="1.5"/><path d="M12 15l4 4 8-9" fill="none" stroke="%230d1b4c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/cover;
+}
+#turmaSel {
+  background: rgb(255 255 255 / .15); color: #fff; border: 1px solid rgb(255 255 255 / .35);
+  font: 700 16px "Nunito", sans-serif; border-radius: 999px; padding: 8px 32px 8px 14px; min-height: 40px;
+  appearance: none; width: auto; max-width: min(60vw, 320px);
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>');
+  background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
+}
+#turmaSel option { color: #0f1a3d; }
+nav { display: flex; gap: 4px; max-width: 980px; margin: 8px auto 0; }
+nav a {
+  flex: 1; text-align: center; color: rgb(255 255 255 / .8); text-decoration: none; font-weight: 700;
+  padding: 12px 6px 10px; border-bottom: 4px solid transparent;
+}
+nav a[aria-current=page] { color: #fff; border-color: var(--vermelho); }
+body[data-tela=config] nav, body[data-tela=config] #turmaSel { display: none; }
+
+/* ---------- Folha de caderno ---------- */
+main { max-width: 980px; margin: 0 auto; padding: 16px max(12px, env(safe-area-inset-left)) 120px; }
+.folha {
+  position: relative; background: var(--folha); border-radius: var(--raio);
+  padding: 20px 18px 22px 34px; margin-bottom: 16px;
+  box-shadow: 0 1px 0 var(--borda), 0 8px 24px -14px rgb(20 30 80 / .35);
+}
+.folha::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 2px; background: var(--margem); opacity: .7; }
+.intro { max-width: 620px; margin: 8px auto; }
+.carregando { text-align: center; color: var(--apagado); padding: 40px; }
+.dica { color: var(--apagado); font-size: 15px; }
+.centro { text-align: center; margin-top: 18px; }
+.vazio { text-align: center; padding: 30px 0 10px; }
+.vazio h2 { margin-bottom: 16px; }
+
+/* ---------- Campos ---------- */
+label { display: block; font-weight: 700; margin: 14px 0 6px; }
+input, select, textarea {
+  font: 16px/1.4 "Nunito", system-ui, sans-serif; color: var(--tinta);
+  background: var(--campo); border: 1.5px solid var(--borda); border-radius: 10px;
+  padding: 10px 12px; width: 100%; min-height: 44px;
+}
+textarea { resize: vertical; display: block; }
+input[type=date] { appearance: none; width: auto; font-weight: 700; }
+select { appearance: none; padding-right: 34px;
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" fill="none" stroke="%235b6382" stroke-width="2.5" stroke-linecap="round"/></svg>');
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 18px; }
+:focus-visible { outline: 3px solid var(--margem); outline-offset: 2px; }
+:disabled { opacity: .45; }
+
+.botao, .chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 700 16px "Nunito", sans-serif; cursor: pointer; text-decoration: none;
+  border-radius: 999px; min-height: 44px; border: 2px solid var(--azul);
+}
+.botao { background: var(--azul); color: var(--folha); padding: 10px 20px; margin: 4px 0; }
+.botao.claro { background: transparent; color: var(--azul); }
+.botao.grande { width: 100%; font-size: 18px; min-height: 54px; margin-top: 20px; }
+label.botao { margin: 4px 0; }
+.chip { background: transparent; color: var(--azul); border-width: 1.5px; padding: 6px 14px; font-size: 15px; }
+.chip.perigo { color: var(--margem); border-color: var(--margem); }
+.link { display: inline; color: var(--azul); text-decoration: underline; cursor: pointer; margin: 0; }
+.icone-bt { background: none; border: 0; color: var(--apagado); width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; border-radius: 10px; flex: none; }
+.icone-bt:hover { color: var(--azul); }
+.so-compartilhar { display: none; }
+.pode-compartilhar .so-compartilhar { display: inline-flex; }
+
+/* Caixinha de marcar, grande para o dedo */
+.ck { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; min-height: 44px; cursor: pointer; user-select: none; }
+.ck input {
+  appearance: none; width: 28px; height: 28px; min-height: 0; padding: 0; flex: none; margin: 0;
+  border: 2.5px solid var(--azul); border-radius: 7px; background: var(--folha); cursor: pointer;
+}
+.ck input:checked {
+  background: var(--azul) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/20px no-repeat;
+}
+
+/* ---------- Chamada ---------- */
+.dia { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.semana { color: var(--apagado); font-weight: 700; }
+.anteriores { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 15px; color: var(--apagado); }
+.anteriores .chip { min-height: 36px; padding: 4px 12px; }
+.placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 12px; }
+.placar div { border-top: 3px solid var(--azul); padding-top: 6px; }
+.placar b { display: block; font: 800 34px/1 "Baloo 2", sans-serif; color: var(--azul); }
+.placar span { font-size: 14px; color: var(--apagado); font-weight: 600; }
+.placar .destaque { border-color: var(--margem); }
+.placar .destaque b { color: var(--margem); }
+.atalhos { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+
+.lista { margin: 10px -18px 0 -34px; }
+.linha {
+  display: grid; align-items: center; gap: 4px 12px;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
+  grid-template-areas: "num nome p f" ". obs obs obs" ". nota nota nota";
+  padding: 10px 18px 12px 0; border-bottom: 1.5px solid var(--pauta);
+}
+.linha .num { grid-area: num; text-align: right; color: var(--apagado); font-weight: 700; font-size: 13px; padding-right: 2px; }
+.linha .nome { grid-area: nome; font-weight: 700; font-size: 17px; padding-left: 8px; }
+.linha .ck:nth-of-type(1) { grid-area: p; }
+.linha .ck:nth-of-type(2) { grid-area: f; }
+.linha select { grid-area: obs; margin-left: 8px; width: calc(100% - 8px); }
+.linha input[data-campo=n] { grid-area: nota; margin-left: 8px; width: calc(100% - 8px); }
+.linha.marcada .nome { color: var(--margem); }
+.linha.ausente .nome { color: var(--apagado); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.linha.ausente select, .linha.ausente input[data-campo=n] { display: none; }
+@media (max-width: 520px) {
+  .linha { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "num nome nome" ". p f" ". obs obs" ". nota nota"; }
+  .linha .ck { padding-left: 8px; }
+  .linha .ck span { font-size: 15px; }
+}
+@media (min-width: 900px) {
+  .linha { grid-template-columns: 20px minmax(10em, 1.2fr) auto auto minmax(12em, 1fr) minmax(10em, 1fr); grid-template-areas: "num nome p f obs nota"; }
+  .linha select, .linha input[data-campo=n] { margin-left: 0; width: 100%; }
+}
+
+.rodape {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
+  padding: 10px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left));
+  background: linear-gradient(transparent, var(--fundo) 30%);
+}
+.rodape .botao { max-width: 640px; display: flex; margin: 0 auto; box-shadow: 0 6px 18px -8px rgb(20 40 140 / .6); }
+
+/* ---------- Mensagens ---------- */
+.titulo-msg p { color: var(--apagado); }
+.msgs { display: grid; gap: 14px; margin-top: 16px; }
+.msg { border: 1.5px solid var(--borda); border-radius: var(--raio); padding: 14px; background: var(--folha); }
+.msg header, .geral header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.geral header h2 { margin: 0; }
+.etiqueta { background: var(--marca); color: light-dark(#a3162a, #ffd0d5); font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 6px; }
+.etiqueta.falta { background: transparent; border: 1.5px solid var(--borda); color: var(--apagado); }
+.msg textarea, .geral textarea { background: var(--campo); line-height: 1.5; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.acoes .fim { margin-left: auto; }
+.msg.enviada { opacity: .6; }
+.msg.enviada h3::after { content: " · mandada"; font: 600 14px "Nunito", sans-serif; color: var(--apagado); }
+body[data-tela=mensagens] main { padding-bottom: 40px; }
+
+/* ---------- Turma ---------- */
+.alunos, .obs { display: grid; gap: 2px; }
+.aluno { display: flex; align-items: center; gap: 6px; border-bottom: 1.5px solid var(--pauta); padding: 4px 0; }
+.aluno .num { width: 28px; text-align: center; color: var(--apagado); font-weight: 700; font-size: 14px; flex: none; }
+.aluno input { border-color: transparent; background: transparent; font-weight: 700; }
+.aluno input:focus { border-color: var(--borda); background: var(--campo); }
+.aluno .nome { flex: 1; padding: 10px 12px; font-weight: 700; }
+.aluno .fixa { color: var(--apagado); }
+.sairam { margin-top: 18px; }
+.sairam summary { cursor: pointer; font-weight: 700; color: var(--apagado); min-height: 44px; display: flex; align-items: center; }
+
+/* ---------- Diálogo e aviso ---------- */
+dialog {
+  border: 0; border-radius: 16px; padding: 22px; max-width: min(420px, calc(100vw - 32px));
+  background: var(--folha); color: var(--tinta); box-shadow: 0 20px 50px -10px rgb(0 0 0 / .4);
+}
+dialog::backdrop { background: rgb(10 15 40 / .45); }
+dialog p { font-size: 17px; margin: 0 0 8px; }
+dialog .acoes { justify-content: flex-end; }
+#aviso {
+  position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); z-index: 10;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--tinta); color: var(--folha); font-weight: 700; padding: 12px 18px; border-radius: 999px;
+  max-width: calc(100vw - 32px); text-align: center; transition: opacity .2s, transform .2s;
+}
+#aviso.on { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
