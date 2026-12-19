@@ -85,7 +85,7 @@ export function telaChamada(E, t, dia, hoje) {
       <span class="num">${i + 1}</span>
       <span class="nome">${esc(a.nome)}</span>
       <label class="ck" for="p-${a.id}"><input type="checkbox" id="p-${a.id}" data-campo="p"${r.p ? " checked" : ""}><span>Presente</span></label>
-      ${E.aj.colunaFez ? `<label class="ck" for="f-${a.id}"><input type="checkbox" id="f-${a.id}" data-campo="f"${r.f ? " checked" : ""}${fora ? " disabled" : ""}><span>Fez o dever</span></label>` : ""}
+      ${E.aj.colunaFez ? `<label class="ck" for="f-${a.id}"><input type="checkbox" id="f-${a.id}" data-campo="nf"${r.p && !r.f ? " checked" : ""}${fora ? " disabled" : ""}><span>Não fez o dever</span></label>` : ""}
       <select id="o-${a.id}" data-campo="o" aria-label="Observação de ${esc(a.nome)}"${fora ? " disabled" : ""}>${opcoesObs(E, r.o || "")}</select>
       ${E.aj.colunaNota || r.o === OUTRA ? `<input id="n-${a.id}" data-campo="n" autocomplete="off" aria-label="Texto da observação de ${esc(a.nome)}"
         placeholder="${r.o === OUTRA ? "Escreva a observação" : "Complemento (opcional)"}" value="${esc(r.n || "")}"${fora ? " disabled" : ""}>` : ""}
@@ -103,7 +103,6 @@ export function telaChamada(E, t, dia, hoje) {
     </div>
     <div class="atalhos">
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
-      ${E.aj.colunaFez ? `<button class="chip" data-acao="todosFizeram">${icone("check")} Todos os presentes fizeram</button>` : ""}
     </div>
     <div id="lista" class="lista">${linhas}</div>
   </section>
@@ -221,13 +220,13 @@ export function telaAjustes(E) {
   <section class="folha">
     <h2>Chamada</h2>
     <label for="aj-inicio">A chamada do dia começa</label>
-    <select id="aj-inicio" data-aj="inicio">${opcoes([["branco", "Em branco (marco um por um)"], ["presentes", "Com todos presentes"], ["presentesFeito", "Com todos presentes e dever feito (marco só quem não fez)"]], a.inicio)}</select>
-    ${caixa("aj-colunaFez", 'Mostrar a caixinha "Fez o dever"', a.colunaFez)}
+    <select id="aj-inicio" data-aj="inicio">${opcoes([["branco", "Em branco (marco um por um)"], ["presentes", "Com todos presentes (marco só quem faltou ou não fez)"]], a.inicio)}</select>
+    ${caixa("aj-colunaFez", 'Mostrar a caixinha "Não fez o dever"', a.colunaFez)}
     ${caixa("aj-colunaNota", "Mostrar o campo de complemento", a.colunaNota)}
     ${caixa("aj-faltasPadrao", 'Já deixar marcado "Avisar também quem faltou"', a.faltasPadrao)}
     <label for="aj-inicioLetivo">O ano letivo começa em (para bimestre, semestre e ano)</label>
     <select id="aj-inicioLetivo" data-aj="inicioLetivo">${opcoes(["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"].map((n, i) => [i + 1, n[0].toUpperCase() + n.slice(1)]), a.inicioLetivo)}</select>
-    <p class="dica">Sem a caixinha "Fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
+    <p class="dica">Sem a caixinha "Não fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
   </section>
 
   <section class="folha">

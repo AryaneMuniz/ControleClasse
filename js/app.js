@@ -4,7 +4,7 @@
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
 import { telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
-import { OUTRA, OBS_FIXAS } from "./textos.js";
+import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
 
 let E = carregar() || vazio();
 let dia = hojeISO();
@@ -57,7 +57,7 @@ function preencherInicio(t, hoje) {
   if (dia !== hoje || E.aj.inicio === "branco") return;
   const c = chamadaDe(E, t.id, dia);
   if (c.iniciada || Object.keys(c.r).length) return;
-  for (const a of t.alunos) if (a.ativo !== false) c.r[a.id] = { p: true, f: E.aj.inicio === "presentesFeito", o: "", n: "" };
+  for (const a of t.alunos) if (a.ativo !== false) c.r[a.id] = { p: true, f: true, o: "", n: "" };
   c.iniciada = true;
   guardar();
 }
@@ -130,7 +130,7 @@ const acoes = {
   },
   irDia(b) { dia = b.dataset.dia; desenhar(); },
   todosPresentes() {
-    for (const a of turma().alunos) if (a.ativo !== false) reg(a.id).p = true;
+    for (const a of turma().alunos) if (a.ativo !== false) { const r = reg(a.id); if (!r.p) Object.assign(r, { p: true, f: !OBS_FIXAS.includes(r.o) }); }
     guardar(); desenhar();
   },
   todosFizeram() {
@@ -268,14 +268,17 @@ app.addEventListener("change", (e) => {
   if (campo === "p") {
     r.p = el.checked;
     if (!r.p) Object.assign(r, { f: false, o: "", n: "" }); // faltou: limpa o resto
-  } else if (campo === "f") {
-    r.f = el.checked;
+    else r.f = !OBS_FIXAS.includes(r.o); // presente: fez, até marcar "Não fez o dever"
+  } else if (campo === "nf") {
+    r.f = !el.checked;
     r.p = true;
-    if (r.f && OBS_FIXAS.includes(r.o)) r.o = ""; // marcou que fez: tira "não fez"/"incompleto"
+    if (r.f && OBS_FIXAS.includes(r.o)) r.o = ""; // desmarcou "não fez": tira "não fez"/"incompleto"
+    if (!r.f && !r.o) r.o = NAO_FEZ; // marcou "não fez": já põe a observação (dá para trocar)
   } else if (campo === "o") {
     r.o = el.value;
     r.p = true;
     if (OBS_FIXAS.includes(r.o)) r.f = false;
+    else if (!r.o) r.f = true; // tirou a observação: volta a "fez"
     if (r.o === OUTRA) setTimeout(() => document.getElementById(`n-${linha.dataset.id}`)?.focus());
   } else return; // texto ("n") já foi guardado no "input"; redesenhar aqui engoliria o próximo toque
 

@@ -1,8 +1,8 @@
-// sw.js — o "service worker": guarda uma cópia do CÓDIGO do app no aparelho, para abrir
-// mesmo sem internet (escola com Wi-Fi ruim). Não mexe nos dados (esses ficam no localStorage).
-// "Rede primeiro": com internet pega a versão nova do GitHub Pages; sem internet, usa a cópia.
+// sw.js ??? o "service worker": guarda uma c??pia do C??DIGO do app no aparelho, para abrir
+// mesmo sem internet (escola com Wi-Fi ruim). N??o mexe nos dados (esses ficam no localStorage).
+// "Rede primeiro": com internet pega a vers??o nova do GitHub Pages; sem internet, usa a c??pia.
 
-const CACHE = "controle-classe-v3"; // mudou a lista de arquivos? suba o número
+const CACHE = "controle-classe-v4"; // mudou a lista de arquivos? suba o n??mero
 
 const ARQUIVOS = [
   "./",

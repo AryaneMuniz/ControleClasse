@@ -7,7 +7,7 @@ import { OBS_INICIAIS, MODELO_PADRAO } from "./textos.js";
 // Ajustes (aba Ajustes). Tudo tem padrão; backup antigo ganha o que faltar.
 export function padroesAjustes() {
   return {
-    inicio: "branco",        // como a chamada do dia começa: "branco" | "presentes" | "presentesFeito"
+    inicio: "branco",        // como a chamada do dia começa: "branco" | "presentes" (presentes já entram como "fez")
     colunaFez: true,         // mostrar a caixinha "Fez o dever"
     colunaNota: true,        // mostrar o campo de complemento
     faltasPadrao: false,     // "Avisar também quem faltou" já vem marcado
@@ -53,6 +53,7 @@ export function normalizar(e) {
   if (!n.chamadas || typeof n.chamadas !== "object") n.chamadas = {};
   const p = padroesAjustes(), a = e.aj || {};
   n.aj = { ...p, ...a, familia: { ...p.familia, ...(a.familia || {}) }, direcao: { ...p.direcao, ...(a.direcao || {}) } };
+  if (n.aj.inicio === "presentesFeito") n.aj.inicio = "presentes"; // opção antiga, hoje é igual
   if (!n.turmas.some((t) => t.id === n.turmaAtual)) n.turmaAtual = n.turmas[0]?.id ?? null;
   return n;
 }

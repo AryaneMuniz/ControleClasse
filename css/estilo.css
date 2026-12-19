@@ -252,8 +252,8 @@ th { font-size: 13px; color: var(--apagado); }
 /* ---------- Ajustes ---------- */
 .rotulo { font-weight: 700; margin: 18px 0 6px; }
 .segmento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--campo); border: 1.5px solid var(--borda); border-radius: 12px; padding: 4px; }
-.segmento label { margin: 0; }
-.segmento input { position: absolute; opacity: 0; pointer-events: none; }
+.segmento label { margin: 0; position: relative; min-width: 0; }
+.segmento input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .segmento span { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 9px; font-weight: 700; color: var(--apagado); cursor: pointer; text-align: center; }
 .segmento input:checked + span { background: var(--azul); color: var(--folha); }
 .segmento input:focus-visible + span { outline: 3px solid var(--margem); }
