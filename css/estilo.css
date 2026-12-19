@@ -212,3 +212,63 @@ dialog .acoes { justify-content: flex-end; }
 }
 #aviso.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
+
+/* ---------- Tema escolhido nos Ajustes (auto = segue o aparelho) ---------- */
+:root[data-tema=claro] { color-scheme: light; }
+:root[data-tema=escuro] { color-scheme: dark; }
+
+/* ---------- Topo: botão de Ajustes ---------- */
+.bt-ajustes { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; border: 1px solid rgb(255 255 255 / .35); flex: none; }
+.bt-ajustes svg { width: 22px; height: 22px; }
+.bt-ajustes[aria-current=page] { background: #fff; color: var(--azul-forte); }
+body[data-tela=config] .bt-ajustes { display: none; }
+nav a { font-size: 15px; padding-inline: 2px; }
+
+/* ---------- Início ---------- */
+.data-hoje { color: var(--apagado); font-weight: 700; margin: 0 0 4px; text-transform: none; }
+.hoje h1 { margin-bottom: 8px; }
+.chamada-pendente { font-size: 18px; font-weight: 700; color: var(--margem); }
+.mes { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mes h2 { margin: 0; text-align: center; }
+.icone-bt.ic-sozinho { color: var(--azul); }
+.placar.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 520px) { .placar.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+h3 { font: 800 19px/1.1 "Baloo 2", "Nunito", sans-serif; margin: 22px 0 8px; }
+.barra { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin: 10px 0; }
+.barra span { font-weight: 700; display: grid; }
+.barra small { font-weight: 600; color: var(--apagado); font-size: 14px; }
+.barra b { font: 800 20px/1 "Baloo 2", sans-serif; color: var(--azul); align-self: center; }
+.barra i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--azul); min-width: 4px; }
+.aluno-at b { color: var(--margem); }
+.aluno-at i { background: var(--margem); }
+.todos { margin-top: 18px; }
+.todos summary { cursor: pointer; font-weight: 700; color: var(--azul); min-height: 44px; display: flex; align-items: center; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 8px 6px; border-bottom: 1.5px solid var(--pauta); text-align: center; }
+th:first-child, td:first-child { text-align: left; }
+th { font-size: 13px; color: var(--apagado); }
+
+/* ---------- Ajustes ---------- */
+.rotulo { font-weight: 700; margin: 18px 0 6px; }
+.segmento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--campo); border: 1.5px solid var(--borda); border-radius: 12px; padding: 4px; }
+.segmento label { margin: 0; }
+.segmento input { position: absolute; opacity: 0; pointer-events: none; }
+.segmento span { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 9px; font-weight: 700; color: var(--apagado); cursor: pointer; text-align: center; }
+.segmento input:checked + span { background: var(--azul); color: var(--folha); }
+.segmento input:focus-visible + span { outline: 3px solid var(--margem); }
+.previa { white-space: pre-wrap; font: 15px/1.5 "Nunito", sans-serif; background: var(--campo); border: 1.5px dashed var(--borda); border-radius: 10px; padding: 12px; margin: 0 0 10px; }
+.aviso-copia { border: 2px dashed var(--margem); }
+.aviso-copia p { margin-top: 0; }
+.folha .ck { margin-top: 6px; }
+
+/* ---------- Telas largas (tablet deitado, computador) ---------- */
+@media (min-width: 1000px) {
+  .barra .marca, nav, main { max-width: 1180px; }
+  main { max-width: 1180px; }
+  body[data-tela=ajustes] main, body[data-tela=turma] main { columns: 2; column-gap: 16px; }
+  body[data-tela=ajustes] .folha, body[data-tela=turma] .folha { break-inside: avoid; display: inline-block; width: 100%; }
+  body[data-tela=inicio] main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 0 16px; align-items: start; }
+  body[data-tela=inicio] .aviso-copia { grid-column: 1 / -1; }
+  body[data-tela=mensagens] .msgs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

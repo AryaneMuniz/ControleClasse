@@ -96,3 +96,13 @@ test("dia da semana usa a data local", () => {
   assert.equal(diaSemana("2026-12-19"), "sábado");
   assert.equal(diaSemana("2027-01-01"), "sexta-feira");
 });
+
+test("textos personalizados nos Ajustes", () => {
+  const modelo = { saudacao: "Bom dia, responsáveis pelo(a) {primeiro}!", fecho: "", fechoFalta: "", nomeNaFrase: "completo" };
+  const txt = mensagemAluno({ nome: "Bruno Lima", data: "2026-12-18", hoje: "2026-12-18", s: situacao(regs.b), assinatura: "Prof. Rita", modelo });
+  assert.equal(txt, "Bom dia, responsáveis pelo(a) Bruno!\n\nHoje (18/12), Bruno Lima não fez a lição de casa.\n\nProf. Rita");
+  const g = mensagemGeral({ turma: "T", data: "2026-12-18", alunos, regs, assinatura: "X", modelo: { saudacao: "", despedida: "Abraços,", placar: false, faltas: false } });
+  assert.doesNotMatch(g, /Olá, direção|Alunos: |Faltaram/);
+  assert.match(g, /^Segue o registro/);
+  assert.match(g, /Abraços,\nX$/);
+});

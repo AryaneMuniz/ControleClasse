@@ -2,7 +2,23 @@
 // Nada vai para internet nem para o GitHub (o repositório guarda só o código).
 // Para não perder nada ao trocar de aparelho: cópia de segurança (arquivo .json).
 
-import { OBS_INICIAIS } from "./textos.js";
+import { OBS_INICIAIS, MODELO_PADRAO } from "./textos.js";
+
+// Ajustes (aba Ajustes). Tudo tem padrão; backup antigo ganha o que faltar.
+export function padroesAjustes() {
+  return {
+    inicio: "branco",        // como a chamada do dia começa: "branco" | "presentes" | "presentesFeito"
+    colunaFez: true,         // mostrar a caixinha "Fez o dever"
+    colunaNota: true,        // mostrar o campo de complemento
+    faltasPadrao: false,     // "Avisar também quem faltou" já vem marcado
+    familia: structuredClone(MODELO_PADRAO.familia),
+    direcao: structuredClone(MODELO_PADRAO.direcao),
+    tema: "auto",            // "auto" | "claro" | "escuro"
+    letra: "normal",         // "normal" | "grande" | "maior"
+    lembrarBackup: 7,        // avisar se ficar N dias sem cópia (0 = nunca)
+    ultimoBackup: "",
+  };
+}
 
 const CHAVE = "controleClasse.v1";
 
@@ -22,7 +38,7 @@ const CHAVE = "controleClasse.v1";
 // }
 
 export function vazio() {
-  return { versao: 1, professora: "", obs: [...OBS_INICIAIS], turmas: [], turmaAtual: null, chamadas: {} };
+  return { versao: 1, professora: "", obs: [...OBS_INICIAIS], aj: padroesAjustes(), turmas: [], turmaAtual: null, chamadas: {} };
 }
 
 // Completa o que faltar (backup antigo, arquivo mexido à mão), sem perder o resto.
@@ -33,6 +49,8 @@ export function normalizar(e) {
   for (const o of OBS_INICIAIS.slice(0, 2)) if (!n.obs.includes(o)) n.obs.unshift(o);
   n.turmas = n.turmas.map((t) => ({ id: t.id || novoId(), nome: t.nome || "Turma", alunos: (t.alunos || []).map((a) => ({ id: a.id || novoId(), nome: a.nome || "", ativo: a.ativo !== false })) }));
   if (!n.chamadas || typeof n.chamadas !== "object") n.chamadas = {};
+  const p = padroesAjustes(), a = e.aj || {};
+  n.aj = { ...p, ...a, familia: { ...p.familia, ...(a.familia || {}) }, direcao: { ...p.direcao, ...(a.direcao || {}) } };
   if (!n.turmas.some((t) => t.id === n.turmaAtual)) n.turmaAtual = n.turmas[0]?.id ?? null;
   return n;
 }
@@ -67,7 +85,7 @@ export function novoId() {
 // A chamada de uma turma num dia (cria vazia se ainda não existe).
 export function chamadaDe(e, turmaId, dia) {
   e.chamadas[turmaId] ??= {};
-  return (e.chamadas[turmaId][dia] ??= { r: {}, m: {}, g: null, faltas: false });
+  return (e.chamadas[turmaId][dia] ??= { r: {}, m: {}, g: null, faltas: !!e.aj?.faltasPadrao });
 }
 
 // Dias em que a turma já teve chamada (alguém marcado presente), do mais novo ao mais velho.

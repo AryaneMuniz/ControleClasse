@@ -3,13 +3,32 @@
 // assim um nome com "<" não quebra a página.
 
 import { chamadaDe, diasComChamada } from "./dados.js";
-import { OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral } from "./textos.js";
+import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral } from "./textos.js";
 import { icone } from "./icones.js";
+import { resumoMes } from "./resumo.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Sempre em ordem alfabética (ignora acento e maiúscula: "Ágata" fica junto de "Ana").
 const porNome = (a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" });
+// Sem a coluna "Fez o dever" (Ajustes), quem está presente conta como "fez",
+// a não ser que tenha "Não fez" ou "Caderno incompleto".
+export function efetivos(E, regs) {
+  if (E.aj.colunaFez) return regs;
+  const r = {};
+  for (const [id, x] of Object.entries(regs)) r[id] = { ...x, f: !OBS_FIXAS.includes(x.o) };
+  return r;
+}
+const diasDesde = (de, ate) => { const [a, b] = [de, ate].map((x) => { const [y, m, d] = x.split("-").map(Number); return Date.UTC(y, m - 1, d); }); return Math.round((b - a) / 864e5); };
+
+function avisoCopia(E, hoje) {
+  const temAlgo = E.turmas.some((t) => t.alunos.length);
+  const n = Number(E.aj.lembrarBackup);
+  if (!temAlgo || !n || (E.aj.ultimoBackup && diasDesde(E.aj.ultimoBackup, hoje) < n)) return "";
+  return `<section class="folha aviso-copia"><p><b>Faça uma cópia de segurança.</b> ${E.aj.ultimoBackup ? `A última foi em ${dataBR(E.aj.ultimoBackup)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
+    <button class="botao" data-acao="baixar">${icone("baixar")} Baixar cópia agora</button></section>`;
+}
+
 const ativos = (t) => t.alunos.filter((a) => a.ativo !== false).sort(porNome);
 
 // ---------- Primeiro acesso ----------
@@ -55,23 +74,26 @@ export function telaChamada(E, t, dia, hoje) {
 
   if (!lista.length) return `<section class="folha">${topo}<div class="vazio"><h2>A turma ${esc(t.nome)} ainda não tem alunos</h2><a class="botao" href="#turma">Adicionar alunos</a></div></section>`;
 
-  const rs = resumo(lista, c.r);
+  const regs = efetivos(E, c.r);
+  const rs = resumo(lista, regs);
   const linhas = lista.map((a, i) => {
     const r = c.r[a.id] || {};
+    const re = regs[a.id] || {};
     const fora = !r.p;
     return `
-    <div class="linha${fora ? " ausente" : ""}${r.o || (r.p && !r.f) ? " marcada" : ""}" data-id="${a.id}">
+    <div class="linha${fora ? " ausente" : ""}${r.o || (re.p && !re.f) ? " marcada" : ""}" data-id="${a.id}">
       <span class="num">${i + 1}</span>
       <span class="nome">${esc(a.nome)}</span>
       <label class="ck" for="p-${a.id}"><input type="checkbox" id="p-${a.id}" data-campo="p"${r.p ? " checked" : ""}><span>Presente</span></label>
-      <label class="ck" for="f-${a.id}"><input type="checkbox" id="f-${a.id}" data-campo="f"${r.f ? " checked" : ""}${fora ? " disabled" : ""}><span>Fez o dever</span></label>
+      ${E.aj.colunaFez ? `<label class="ck" for="f-${a.id}"><input type="checkbox" id="f-${a.id}" data-campo="f"${r.f ? " checked" : ""}${fora ? " disabled" : ""}><span>Fez o dever</span></label>` : ""}
       <select id="o-${a.id}" data-campo="o" aria-label="Observação de ${esc(a.nome)}"${fora ? " disabled" : ""}>${opcoesObs(E, r.o || "")}</select>
-      <input id="n-${a.id}" data-campo="n" autocomplete="off" aria-label="Texto da observação de ${esc(a.nome)}"
-        placeholder="${r.o === OUTRA ? "Escreva a observação" : "Complemento (opcional)"}" value="${esc(r.n || "")}"${fora ? " disabled" : ""}>
+      ${E.aj.colunaNota || r.o === OUTRA ? `<input id="n-${a.id}" data-campo="n" autocomplete="off" aria-label="Texto da observação de ${esc(a.nome)}"
+        placeholder="${r.o === OUTRA ? "Escreva a observação" : "Complemento (opcional)"}" value="${esc(r.n || "")}"${fora ? " disabled" : ""}>` : ""}
     </div>`;
   }).join("");
 
   return `
+  ${avisoCopia(E, hoje)}
   <section class="folha">
     ${topo}
     <div class="placar">
@@ -81,7 +103,7 @@ export function telaChamada(E, t, dia, hoje) {
     </div>
     <div class="atalhos">
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
-      <button class="chip" data-acao="todosFizeram">${icone("check")} Todos os presentes fizeram</button>
+      ${E.aj.colunaFez ? `<button class="chip" data-acao="todosFizeram">${icone("check")} Todos os presentes fizeram</button>` : ""}
     </div>
     <div id="lista" class="lista">${linhas}</div>
   </section>
@@ -92,13 +114,14 @@ export function telaChamada(E, t, dia, hoje) {
 export function telaMensagens(E, t, dia, hoje) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
-  const envios = paraMandar(lista, c.r, c.faltas);
+  const regs = efetivos(E, c.r);
+  const envios = paraMandar(lista, regs, c.faltas);
   const feitas = envios.filter((x) => c.m[x.aluno.id]?.env).length;
   const assinatura = E.professora;
 
   const cards = envios.map(({ aluno, s }) => {
     const m = c.m[aluno.id] || {};
-    const texto = m.t ?? mensagemAluno({ nome: aluno.nome, data: dia, hoje, s, assinatura });
+    const texto = m.t ?? mensagemAluno({ nome: aluno.nome, data: dia, hoje, s, assinatura, modelo: E.aj.familia });
     const rotulo = s.tipo === "falta" ? "Faltou" : s.obs;
     return `
     <article class="msg${m.env ? " enviada" : ""}" data-id="${aluno.id}">
@@ -114,7 +137,7 @@ export function telaMensagens(E, t, dia, hoje) {
     </article>`;
   }).join("");
 
-  const geral = c.g ?? mensagemGeral({ turma: t.nome, data: dia, alunos: lista, regs: c.r, assinatura });
+  const geral = c.g ?? mensagemGeral({ turma: t.nome, data: dia, alunos: lista, regs, assinatura, modelo: E.aj.direcao });
 
   return `
   <section class="folha">
@@ -167,8 +190,47 @@ export function telaTurma(E, t) {
   </section>
 
   <section class="folha">
+    <h2>Turmas</h2>
+    <div class="atalhos">
+      <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
+      ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
+    </div>
+    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam na aba Ajustes.</p>
+  </section>`;
+}
+
+
+// ---------- Ajustes ----------
+const caixa = (id, rot, ligado) => `<label class="ck" for="${id}"><input type="checkbox" id="${id}" data-aj="${id.replace("aj-", "").replace("-", ".")}"${ligado ? " checked" : ""}><span>${rot}</span></label>`;
+const opcoes = (lista, atual) => lista.map(([v, t]) => `<option value="${v}"${String(v) === String(atual) ? " selected" : ""}>${t}</option>`).join("");
+
+// Prévia da mensagem com um aluno de exemplo (atualiza enquanto digita)
+export function previaFamilia(E) {
+  return mensagemAluno({ nome: "Ana Clara Souza", data: "2026-03-10", hoje: "2026-03-10", s: { tipo: "obs", obs: "Não fez a lição de casa", nota: "" }, assinatura: E.professora, modelo: E.aj.familia });
+}
+
+export function telaAjustes(E) {
+  const a = E.aj;
+  return `
+  <section class="folha">
+    <h1>Ajustes</h1>
+    <label for="professora">Como você assina as mensagens</label>
+    <input id="professora" autocomplete="off" placeholder="Ex.: Professora Ana" value="${esc(E.professora)}">
+  </section>
+
+  <section class="folha">
+    <h2>Chamada</h2>
+    <label for="aj-inicio">A chamada do dia começa</label>
+    <select id="aj-inicio" data-aj="inicio">${opcoes([["branco", "Em branco (marco um por um)"], ["presentes", "Com todos presentes"], ["presentesFeito", "Com todos presentes e dever feito (marco só quem não fez)"]], a.inicio)}</select>
+    ${caixa("aj-colunaFez", 'Mostrar a caixinha "Fez o dever"', a.colunaFez)}
+    ${caixa("aj-colunaNota", "Mostrar o campo de complemento", a.colunaNota)}
+    ${caixa("aj-faltasPadrao", 'Já deixar marcado "Avisar também quem faltou"', a.faltasPadrao)}
+    <p class="dica">Sem a caixinha "Fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
+  </section>
+
+  <section class="folha">
     <h2>Observações do menu</h2>
-    <p class="dica">Aparecem na chamada. As duas primeiras desmarcam "fez o dever" sozinhas.</p>
+    <p class="dica">Aparecem na chamada. As duas primeiras desmarcam "fez o dever" sozinhas e não podem ser apagadas.</p>
     <div class="obs">
       ${E.obs.map((o, i) => OBS_FIXAS.includes(o)
         ? `<div class="aluno"><span class="nome fixa">${esc(o)}</span></div>`
@@ -176,23 +238,126 @@ export function telaTurma(E, t) {
            <button class="icone-bt" data-acao="tirarObs" data-i="${i}" aria-label="Apagar ${esc(o)}">${icone("lixo")}</button></div>`).join("")}
     </div>
     <button class="chip" data-acao="novaObs">${icone("mais")} Nova observação</button>
-
-    <h2>Assinatura</h2>
-    <label for="professora">Como você assina as mensagens</label>
-    <input id="professora" autocomplete="off" placeholder="Ex.: Professora Ana" value="${esc(E.professora)}">
   </section>
 
   <section class="folha">
-    <h2>Turmas</h2>
-    <div class="atalhos">
-      <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
-      ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
+    <h2>Mensagem para a família</h2>
+    <p class="dica">Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome. Deixe vazio para tirar a parte.</p>
+    <label for="mf-saudacao">Começo</label>
+    <textarea id="mf-saudacao" data-modelo="familia.saudacao" rows="2">${esc(a.familia.saudacao)}</textarea>
+    <label for="mf-fecho">Fim (quando tem observação)</label>
+    <textarea id="mf-fecho" data-modelo="familia.fecho" rows="3">${esc(a.familia.fecho)}</textarea>
+    <label for="mf-fechoFalta">Fim (quando faltou)</label>
+    <textarea id="mf-fechoFalta" data-modelo="familia.fechoFalta" rows="3">${esc(a.familia.fechoFalta)}</textarea>
+    <label for="aj-nome">No meio da frase, usar</label>
+    <select id="aj-nome" data-modelo="familia.nomeNaFrase">${opcoes([["primeiro", "Só o primeiro nome (Ana)"], ["completo", "O nome completo (Ana Clara Souza)"]], a.familia.nomeNaFrase)}</select>
+    <p class="rotulo">Como fica</p>
+    <pre class="previa" id="previaFamilia">${esc(previaFamilia(E))}</pre>
+    <button class="chip" data-acao="textosOriginais" data-qual="familia">${icone("refazer")} Voltar aos textos originais</button>
+  </section>
+
+  <section class="folha">
+    <h2>Mensagem para a direção</h2>
+    <label for="md-saudacao">Começo</label>
+    <input id="md-saudacao" data-modelo="direcao.saudacao" autocomplete="off" value="${esc(a.direcao.saudacao)}">
+    <label for="md-despedida">Despedida</label>
+    <input id="md-despedida" data-modelo="direcao.despedida" autocomplete="off" value="${esc(a.direcao.despedida)}">
+    ${caixa("aj-direcao-placar", "Incluir o placar (alunos, presentes, fizeram)", a.direcao.placar).replace('data-aj="direcao.placar"', 'data-modelo="direcao.placar"')}
+    ${caixa("aj-direcao-faltas", "Incluir quem faltou", a.direcao.faltas).replace('data-aj="direcao.faltas"', 'data-modelo="direcao.faltas"')}
+    <button class="chip" data-acao="textosOriginais" data-qual="direcao">${icone("refazer")} Voltar aos textos originais</button>
+  </section>
+
+  <section class="folha">
+    <h2>Aparência</h2>
+    <p class="rotulo">Tema</p>
+    <div class="segmento">
+      ${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, t]) => `<label><input type="radio" name="ajTema" value="${v}"${a.tema === v ? " checked" : ""}><span>${t}</span></label>`).join("")}
     </div>
+    <p class="rotulo">Tamanho da letra</p>
+    <div class="segmento">
+      ${[["normal", "Normal"], ["grande", "Grande"], ["maior", "Maior"]].map(([v, t]) => `<label><input type="radio" name="ajLetra" value="${v}"${a.letra === v ? " checked" : ""}><span>${t}</span></label>`).join("")}
+    </div>
+  </section>
+
+  <section class="folha">
     <h2>Cópia de segurança</h2>
-    <p class="dica">Os dados ficam só neste aparelho. Baixe uma cópia de vez em quando e guarde no Drive ou no e-mail.</p>
+    <p class="dica">Os dados ficam só neste aparelho. Baixe uma cópia de vez em quando e guarde no Drive, no e-mail ou mande para você no WhatsApp. Para trocar de aparelho, restaure a cópia no novo.</p>
+    <p>Última cópia: <b>${a.ultimoBackup ? dataBR(a.ultimoBackup) : "nenhuma ainda"}</b></p>
+    <label for="aj-lembrarBackup">Me lembrar de fazer cópia</label>
+    <select id="aj-lembrarBackup" data-aj="lembrarBackup">${opcoes([[0, "Nunca"], [3, "A cada 3 dias"], [7, "Toda semana"], [15, "A cada 15 dias"], [30, "Todo mês"]], a.lembrarBackup)}</select>
     <div class="atalhos">
       <button class="botao" data-acao="baixar">${icone("baixar")} Baixar cópia</button>
       <label class="botao claro" for="arquivoBackup">${icone("refazer")} Restaurar de um arquivo</label>
     </div>
+    <div class="atalhos"><button class="chip perigo" data-acao="apagarTudo">${icone("lixo")} Apagar tudo deste aparelho</button></div>
+  </section>`;
+}
+
+// ---------- Início (resumo) ----------
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const nomeMes = (mes) => { const [a, m] = mes.split("-").map(Number); const n = MESES[m - 1]; return `${n[0].toUpperCase() + n.slice(1)} de ${a}`; };
+const pct = (x) => Math.round(x * 100) + "%";
+
+export function telaInicio(E, t, hoje, mes) {
+  const lista = ativos(t);
+  const c = E.chamadas[t.id]?.[hoje];
+  const regsHoje = efetivos(E, c?.r || {});
+  const feita = Object.values(c?.r || {}).some((r) => r.p);
+  const rsHoje = resumo(lista, regsHoje);
+  const envios = feita ? paraMandar(lista, regsHoje, c.faltas) : [];
+  const faltamMandar = envios.filter((x) => !c.m[x.aluno.id]?.env).length;
+  const r = resumoMes(E.chamadas[t.id], lista, mes, (regs) => efetivos(E, regs));
+  const maxObs = r.porObs[0]?.[1] || 1;
+  const maxAt = r.atencao[0] ? r.atencao[0].naoFez + r.atencao[0].incompleto + r.atencao[0].outras + r.atencao[0].faltas : 1;
+  const partes = (x) => [
+    x.naoFez && `${x.naoFez}× não fez`, x.incompleto && `${x.incompleto}× incompleto`,
+    x.outras && `${x.outras}× outra obs.`, x.faltas && `${x.faltas} falta${x.faltas > 1 ? "s" : ""}`,
+  ].filter(Boolean).join(" · ");
+
+  return `
+  ${avisoCopia(E, hoje)}
+  <section class="folha hoje">
+    <p class="data-hoje">${diaSemana(hoje)}, ${dataBR(hoje)}</p>
+    <h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1>
+    ${!lista.length ? `<p>A turma ${esc(t.nome)} ainda não tem alunos.</p><a class="botao" href="#turma">Adicionar alunos</a>` : feita ? `
+      <div class="placar">
+        <div><b>${rsHoje.presentes}</b><span>de ${rsHoje.total} presentes</span></div>
+        <div><b>${rsHoje.fizeram}</b><span>fizeram o dever</span></div>
+        <div class="destaque"><b>${faltamMandar}</b><span>mensage${faltamMandar === 1 ? "m" : "ns"} a mandar</span></div>
+      </div>
+      <div class="atalhos">
+        <a class="botao" href="#mensagens">${icone("copiar")} ${faltamMandar ? "Mandar mensagens" : "Ver mensagens"}</a>
+        <a class="botao claro" href="#chamada">Ver a chamada</a>
+      </div>` : `
+      <p class="chamada-pendente">A chamada de hoje ainda não foi feita.</p>
+      <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>`}
+  </section>
+
+  <section class="folha">
+    <div class="mes">
+      <button class="icone-bt" data-acao="mes" data-n="-1" aria-label="Mês anterior">${icone("esq")}</button>
+      <h2>${nomeMes(mes)}</h2>
+      <button class="icone-bt" data-acao="mes" data-n="1" aria-label="Próximo mês">${icone("dir")}</button>
+    </div>
+    ${r.dias ? `
+    <div class="placar quatro">
+      <div><b>${r.dias}</b><span>dia${r.dias > 1 ? "s" : ""} de chamada</span></div>
+      <div><b>${pct(r.presenca)}</b><span>de presença</span></div>
+      <div><b>${pct(r.dever)}</b><span>fizeram o dever</span></div>
+      <div class="destaque"><b>${r.observacoes}</b><span>observações</span></div>
+    </div>
+    ${r.porObs.length ? `<h3>Observações do mês</h3>
+      ${r.porObs.map(([n, v]) => `<div class="barra"><span>${esc(n)}</span><b>${v}</b><i style="width:${(v / maxObs) * 100}%"></i></div>`).join("")}` : ""}
+    <h3>Precisam de atenção</h3>
+    ${r.atencao.length ? r.atencao.slice(0, 8).map((x) => {
+      const tot = x.naoFez + x.incompleto + x.outras + x.faltas;
+      return `<div class="barra aluno-at"><span>${esc(x.aluno.nome)}<small>${partes(x)}</small></span><b>${tot}</b><i style="width:${(tot / maxAt) * 100}%"></i></div>`;
+    }).join("") : `<p class="dica">Ninguém com observação ou falta neste mês.</p>`}
+    <details class="todos"><summary>Todos os alunos no mês</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>Aluno</th><th>Faltas</th><th>Não fez</th><th>Incompl.</th><th>Outras</th></tr></thead>
+        <tbody>${r.alunos.map((x) => `<tr><td>${esc(x.aluno.nome)}</td><td>${x.faltas}</td><td>${x.naoFez}</td><td>${x.incompleto}</td><td>${x.outras}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </details>` : `<p class="dica">Nenhuma chamada neste mês ainda.</p>`}
   </section>`;
 }

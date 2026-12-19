@@ -10,6 +10,19 @@ export const OBS_INICIAIS = [NAO_FEZ, INCOMPLETO, "Esqueceu o material", "Não t
 // Estas duas mexem no "fez o dever" automaticamente, por isso não podem ser apagadas.
 export const OBS_FIXAS = [NAO_FEZ, INCOMPLETO];
 
+// Textos que a professora pode mudar em Ajustes. {aluno} = nome completo, {primeiro} = primeiro nome.
+export const MODELO_PADRAO = {
+  familia: {
+    saudacao: "Olá, família de {aluno}! Tudo bem?",
+    fecho: "Peço, por favor, que acompanhem em casa. Qualquer dúvida, estou à disposição.",
+    fechoFalta: "Quando {primeiro} voltar, vale conferir com um colega o que foi passado na aula.",
+    nomeNaFrase: "primeiro", // "primeiro" | "completo"
+  },
+  direcao: { saudacao: "Olá, direção!", despedida: "Atenciosamente,", placar: true, faltas: true },
+};
+
+const preencher = (modelo, nome) => String(modelo || "").replaceAll("{aluno}", String(nome).trim()).replaceAll("{primeiro}", primeiroNome(nome));
+
 const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 
 export function dataBR(iso) {
@@ -70,8 +83,8 @@ export function paraMandar(alunos, regs, incluirFaltas) {
     .filter((x) => x.s.tipo === "obs" || (incluirFaltas && x.s.tipo === "falta"));
 }
 
-function frase(nome, s) {
-  const p = primeiroNome(nome);
+function frase(nome, s, completo) {
+  const p = completo ? String(nome).trim() : primeiroNome(nome);
   if (s.tipo === "falta") return `${p} faltou à aula`;
   if (s.obs === NAO_FEZ) return `${p} não fez a lição de casa`;
   if (s.obs === INCOMPLETO) return `o caderno de ${p} estava incompleto`;
@@ -79,25 +92,21 @@ function frase(nome, s) {
 }
 
 // Mensagem para a família de um aluno (rascunho: a professora pode editar).
-export function mensagemAluno({ nome, data, hoje, s, assinatura }) {
-  const p = primeiroNome(nome);
+export function mensagemAluno({ nome, data, hoje, s, assinatura, modelo = MODELO_PADRAO.familia }) {
+  const m = { ...MODELO_PADRAO.familia, ...modelo };
   const quando = data === hoje ? `Hoje (${dataBR(data).slice(0, 5)})` : `Na aula do dia ${dataBR(data)}`;
-  const fecho = s.tipo === "falta"
-    ? `Quando ${p} voltar, vale conferir com um colega o que foi passado na aula.`
-    : "Peço, por favor, que acompanhem em casa. Qualquer dúvida, estou à disposição.";
-  return [
-    `Olá, família de ${String(nome).trim()}! Tudo bem?`,
-    "",
-    `${quando}, ${frase(nome, s)}.` + (s.nota ? " " + comPonto(s.nota) : ""),
-    "",
-    fecho,
-    "",
+  const partes = [
+    preencher(m.saudacao, nome),
+    `${quando}, ${frase(nome, s, m.nomeNaFrase === "completo")}.` + (s.nota ? " " + comPonto(s.nota) : ""),
+    preencher(s.tipo === "falta" ? m.fechoFalta : m.fecho, nome),
     String(assinatura || "").trim() || "A professora",
-  ].join("\n");
+  ];
+  return partes.filter((x) => x.trim()).join("\n\n"); // texto apagado nos Ajustes = parte some
 }
 
 // Mensagem geral do dia, para a direção.
-export function mensagemGeral({ turma, data, alunos, regs, assinatura }) {
+export function mensagemGeral({ turma, data, alunos, regs, assinatura, modelo = MODELO_PADRAO.direcao }) {
+  const md = { ...MODELO_PADRAO.direcao, ...modelo };
   const rs = resumo(alunos, regs);
   const grupos = new Map([[NAO_FEZ, []], [INCOMPLETO, []]]);
   const outras = [], faltas = [];
@@ -112,12 +121,10 @@ export function mensagemGeral({ turma, data, alunos, regs, assinatura }) {
     }
   }
   const linhas = [
-    "Olá, direção!",
-    "",
+    ...(md.saudacao.trim() ? [md.saudacao.trim(), ""] : []),
     `Segue o registro do dever de casa da turma ${String(turma).trim()}, ${diaSemana(data)}, ${dataBR(data)}.`,
     "",
-    `Alunos: ${rs.total} · Presentes: ${rs.presentes} · Fizeram o dever: ${rs.fizeram}`,
-    "",
+    ...(md.placar ? [`Alunos: ${rs.total} · Presentes: ${rs.presentes} · Fizeram o dever: ${rs.fizeram}`, ""] : []),
   ];
   let algo = false;
   for (const [obs, nomes] of grupos) {
@@ -126,8 +133,8 @@ export function mensagemGeral({ turma, data, alunos, regs, assinatura }) {
     algo = true;
   }
   if (outras.length) { linhas.push(`Outras observações (${outras.length}): ${outras.join("; ")}`); algo = true; }
-  if (faltas.length) { linhas.push(`Faltaram (${faltas.length}): ${faltas.join(", ")}`); algo = true; }
+  if (md.faltas && faltas.length) { linhas.push(`Faltaram (${faltas.length}): ${faltas.join(", ")}`); algo = true; }
   if (!algo) linhas.push("Todos os presentes fizeram o dever, sem observações.");
-  linhas.push("", "Atenciosamente,", String(assinatura || "").trim() || "A professora");
+  linhas.push("", ...(md.despedida.trim() ? [md.despedida.trim()] : []), String(assinatura || "").trim() || "A professora");
   return linhas.join("\n");
 }

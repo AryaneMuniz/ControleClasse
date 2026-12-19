@@ -7,6 +7,9 @@ const D = {
   mais: '<path d="M12 5v14M5 12h14"/>',
   lixo: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   cima: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  esq: '<path d="M15 5l-7 7 7 7"/>',
+  dir: '<path d="M9 5l7 7-7 7"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   baixar: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/>',
 };
 

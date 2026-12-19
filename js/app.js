@@ -1,20 +1,21 @@
 // app.js — liga tudo: guarda o estado, escolhe a tela pelo endereço (#chamada,
 // #mensagens, #turma) e reage aos toques. As telas são desenhadas pelo telas.js.
 
-import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar } from "./dados.js";
-import { telaConfig, telaChamada, telaMensagens, telaTurma, esc } from "./telas.js";
+import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
+import { telaConfig, telaInicio, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, esc } from "./telas.js";
 import { OUTRA, OBS_FIXAS } from "./textos.js";
 
 let E = carregar() || vazio();
 let dia = hojeISO();
 const app = document.getElementById("app");
-const TELAS = ["chamada", "mensagens", "turma"];
+const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
+let mes = hojeISO().slice(0, 7); // mês do resumo no Início
 
 const turma = () => E.turmas.find((t) => t.id === E.turmaAtual) || E.turmas[0];
 const telaAtual = () => {
   if (!E.turmas.length) return "config";
   const h = location.hash.slice(1);
-  return TELAS.includes(h) ? h : "chamada";
+  return TELAS.includes(h) ? h : "inicio";
 };
 
 function guardar() {
@@ -33,13 +34,34 @@ function desenhar() {
   const sel = document.getElementById("turmaSel");
   sel.innerHTML = E.turmas.map((x) => `<option value="${x.id}"${x.id === t?.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
 
+  if (tela === "chamada") preencherInicio(t, hoje);
   app.innerHTML =
     tela === "config" ? telaConfig(E) :
+    tela === "inicio" ? telaInicio(E, t, hoje, mes) :
     tela === "chamada" ? telaChamada(E, t, dia, hoje) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
+    tela === "ajustes" ? telaAjustes(E) :
     telaTurma(E, t);
+  document.getElementById("btAjustes").setAttribute("aria-current", tela === "ajustes" ? "page" : "false");
   document.querySelectorAll(".msg textarea, .geral textarea").forEach(crescer);
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
+}
+
+// Ajustes: a chamada de HOJE pode já começar com todos presentes (e com dever feito).
+function preencherInicio(t, hoje) {
+  if (dia !== hoje || E.aj.inicio === "branco") return;
+  const c = chamadaDe(E, t.id, dia);
+  if (c.iniciada || Object.keys(c.r).length) return;
+  for (const a of t.alunos) if (a.ativo !== false) c.r[a.id] = { p: true, f: E.aj.inicio === "presentesFeito", o: "", n: "" };
+  c.iniciada = true;
+  guardar();
+}
+
+// Ajustes: tema e tamanho da letra
+function aplicarAparencia() {
+  const r = document.documentElement;
+  r.dataset.tema = E.aj.tema;
+  r.style.zoom = { normal: 1, grande: 1.12, maior: 1.25 }[E.aj.letra] || 1;
 }
 
 // A caixa da mensagem cresce até caber o texto todo (sem rolagem escondida).
@@ -98,7 +120,7 @@ const acoes = {
     E.turmas.push(t);
     E.turmaAtual = t.id;
     guardar();
-    location.hash = alunos.length ? "#chamada" : "#turma";
+    location.hash = alunos.length ? "#inicio" : "#turma";
     desenhar();
   },
   irDia(b) { dia = b.dataset.dia; desenhar(); },
@@ -170,7 +192,29 @@ const acoes = {
     E.turmaAtual = E.turmas[0]?.id ?? null;
     guardar(); desenhar();
   },
+  mes(b) {
+    const [a, m] = mes.split("-").map(Number);
+    const d = new Date(a, m - 1 + Number(b.dataset.n), 1);
+    mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    desenhar();
+  },
+  textosOriginais(b) {
+    E.aj[b.dataset.qual] = structuredClone(padroesAjustes()[b.dataset.qual]);
+    guardar(); desenhar();
+    avisar("Textos originais de volta.");
+  },
+  async apagarTudo() {
+    if (!(await confirmar("Apagar TODOS os dados deste aparelho (turmas, alunos, chamadas e ajustes)? Não tem volta. Se quiser guardar, baixe a cópia antes.", "Apagar tudo"))) return;
+    E = vazio();
+    guardar(); aplicarAparencia();
+    location.hash = "";
+    desenhar();
+    avisar("Tudo apagado.");
+  },
   baixar() {
+    E.aj.ultimoBackup = hojeISO();
+    guardar();
+    setTimeout(desenhar, 300);
     const blob = new Blob([JSON.stringify(E, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -193,6 +237,19 @@ app.addEventListener("change", (e) => {
   const el = e.target;
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
+  if (el.dataset.aj) {
+    E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : el.dataset.aj === "lembrarBackup" ? Number(el.value) : el.value;
+    guardar(); return;
+  }
+  if (el.dataset.modelo && (el.type === "checkbox" || el.tagName === "SELECT")) {
+    const [a, k] = el.dataset.modelo.split(".");
+    E.aj[a][k] = el.type === "checkbox" ? el.checked : el.value;
+    guardar(); atualizarPrevia(); return;
+  }
+  if (el.name === "ajTema" || el.name === "ajLetra") {
+    E.aj[el.name === "ajTema" ? "tema" : "letra"] = el.value;
+    guardar(); aplicarAparencia(); return;
+  }
   if (el.dataset.env) {
     const c = chamadaDe(E, turma().id, dia);
     (c.m[el.dataset.env] ??= {}).env = el.checked;
@@ -229,10 +286,19 @@ app.addEventListener("input", (e) => {
   else if (el.dataset.aluno) turma().alunos.find((a) => a.id === el.dataset.aluno).nome = el.value;
   else if (el.dataset.obs) E.obs[Number(el.dataset.obs)] = el.value;
   else if (el.id === "turmaNome") { turma().nome = el.value; atualizarSeletor(); }
-  else if (el.id === "professora") E.professora = el.value;
-  else return;
+  else if (el.id === "professora") { E.professora = el.value; atualizarPrevia(); }
+  else if (el.dataset.modelo && el.tagName !== "SELECT" && el.type !== "checkbox") {
+    const [a, k] = el.dataset.modelo.split(".");
+    E.aj[a][k] = el.value;
+    atualizarPrevia();
+  } else return;
   guardar();
 });
+
+function atualizarPrevia() {
+  const p = document.getElementById("previaFamilia");
+  if (p) p.textContent = previaFamilia(E);
+}
 
 function atualizarSeletor() {
   const op = document.querySelector(`#turmaSel option[value="${turma().id}"]`);
@@ -257,8 +323,8 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
       : `Restaurar ${novo.turmas.length} turma(s) com ${n} alunos?`;
     if (!(await confirmar(msg, "Restaurar"))) return;
     E = novo;
-    guardar();
-    location.hash = "#chamada";
+    guardar(); aplicarAparencia();
+    location.hash = "#inicio";
     desenhar();
     avisar("Cópia de segurança restaurada.");
   } catch (err) {
@@ -282,6 +348,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if (navigator.share) document.body.classList.add("pode-compartilhar");
+aplicarAparencia();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 desenhar();
