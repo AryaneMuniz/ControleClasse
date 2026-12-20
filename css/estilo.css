@@ -59,12 +59,12 @@ p { margin: 6px 0 14px; }
   background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
 }
 #turmaSel option { color: #0f1a3d; }
-nav { display: flex; gap: 4px; max-width: 980px; margin: 8px auto 0; }
-nav a {
+.barra nav { display: flex; gap: 4px; max-width: 980px; margin: 8px auto 0; }
+.barra nav a {
   flex: 1; text-align: center; color: rgb(255 255 255 / .8); text-decoration: none; font-weight: 700;
   padding: 12px 6px 10px; border-bottom: 4px solid transparent;
 }
-nav a[aria-current=page] { color: #fff; border-color: var(--vermelho); }
+.barra nav a[aria-current=page] { color: #fff; border-color: var(--vermelho); }
 body[data-tela=config] nav, body[data-tela=config] #turmaSel { display: none; }
 
 /* ---------- Folha de caderno ---------- */
@@ -221,7 +221,8 @@ dialog .acoes { justify-content: flex-end; }
 .bt-ajustes svg { width: 22px; height: 22px; }
 .bt-ajustes[aria-current=page] { background: #fff; color: var(--azul-forte); }
 body[data-tela=config] .bt-ajustes { display: none; }
-nav a { font-size: 15px; padding-inline: 2px; }
+.barra nav a { font-size: 15px; padding-inline: 2px; }
+@media (max-width: 400px) { .barra nav a { font-size: 14px; } }
 
 /* ---------- Início ---------- */
 .data-hoje { color: var(--apagado); font-weight: 700; margin: 0 0 4px; text-transform: none; }

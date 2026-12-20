@@ -14,11 +14,10 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Controle de Classe">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <!-- Fontes: se estiver sem internet, o app usa as do aparelho -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap">
+  <!-- Fontes do Google: o app.js põe só para a professora (na prova do aluno, nada vem de fora).
+       Sem internet, o app usa as do aparelho. -->
   <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/provas.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -35,6 +34,7 @@
       <a href="#chamada">Chamada</a>
       <a href="#mensagens">Mensagens</a>
       <a href="#turma">Turma</a>
+      <a href="#provas">Provas</a>
     </nav>
   </header>
 
@@ -43,6 +43,9 @@
 
   <!-- Fica fora das telas para continuar existindo quando elas são redesenhadas -->
   <input type="file" id="arquivoBackup" accept=".json,.txt,application/json,text/plain" class="oculto">
+  <!-- Provas: abrir o Word da prova e a folha para imprimir -->
+  <input type="file" id="arquivoWord" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" class="oculto">
+  <div id="impressao" aria-hidden="true"></div>
 
   <dialog id="dlg">
     <form method="dialog">

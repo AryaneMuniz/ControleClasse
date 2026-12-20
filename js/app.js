@@ -1,5 +1,8 @@
 // app.js — liga tudo: guarda o estado, escolhe a tela pelo endereço (#chamada,
 // #mensagens, #turma) e reage aos toques. As telas são desenhadas pelo telas.js.
+// A área PROVAS (gerador de provas adaptadas) mora em js/provas/: quando o endereço é dela
+// (#provas..., ou um link de prova/resposta/aprovação), quem desenha é o provas/app.js.
+// Cada área só reage aos toques da sua própria tela (body[data-area]).
 
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
 import { semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
@@ -7,6 +10,7 @@ import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
 import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
+import * as Provas from "./provas/app.js";
 
 let E = carregar() || vazio();
 let dia = hojeISO();
@@ -33,15 +37,17 @@ function guardar() {
 
 // ---------- Desenhar ----------
 function desenhar() {
+  const sel = document.getElementById("turmaSel");             // turma do topo (vale para as duas áreas)
+  sel.innerHTML = E.turmas.map((x) => `<option value="${x.id}"${x.id === turma()?.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
+  sel.hidden = !E.turmas.length;
+  if (Provas.emModoLink() || Provas.ehDeProvas()) return Provas.desenhar();   // área Provas (funciona mesmo sem turma)
+  document.body.dataset.area = "classe";
   const foco = document.activeElement?.id;
   const tela = telaAtual();
   const t = turma();
   const hoje = hojeISO();
   document.body.dataset.tela = tela;
-  document.querySelectorAll("nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + (tela === "aluno" ? "inicio" : tela) ? "page" : "false"));
-
-  const sel = document.getElementById("turmaSel");
-  sel.innerHTML = E.turmas.map((x) => `<option value="${x.id}"${x.id === t?.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
+  document.querySelectorAll(".barra nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + (tela === "aluno" ? "inicio" : tela) ? "page" : "false"));
 
   if (tela === "chamada") preencherInicio(t, hoje);
   app.innerHTML =
@@ -228,15 +234,16 @@ const acoes = {
     avisar("Textos originais de volta.");
   },
   async apagarTudo() {
-    if (!(await confirmar("Apagar TODOS os dados deste aparelho (turmas, alunos, chamadas e ajustes)? Não tem volta. Se quiser guardar, baixe a cópia antes.", "Apagar tudo"))) return;
+    if (!(await confirmar("Apagar TODOS os dados deste aparelho (turmas, alunos, chamadas, ajustes e as provas)? Não tem volta. Se quiser guardar, baixe a cópia antes.", "Apagar tudo"))) return;
     E = vazio();
     guardar(); aplicarAparencia();
+    await Provas.apagarProvas();
     location.hash = "";
     desenhar();
     avisar("Tudo apagado.");
   },
   async baixar() {
-    const r = await salvarCopia(`controle-de-classe-${hojeISO()}.json`, JSON.stringify(E, null, 1));
+    const r = await salvarCopia(`controle-de-classe-${hojeISO()}.json`, JSON.stringify({ ...E, provas: Provas.dadosParaCopia() }, null, 1));
     if (r === "cancelado") return;
     E.aj.ultimoBackup = hojeISO();
     guardar();
@@ -258,13 +265,16 @@ function baixarArquivo(nome, texto, tipo) {
 const linhas = (txt) => txt.split(/\r?\n/).map((s) => s.replace(/^\s*\d+[.)-]?\s+/, "").trim()).filter(Boolean);
 
 // ---------- Eventos ----------
+const naChamada = () => document.body.dataset.area === "classe";
 app.addEventListener("click", (e) => {
+  if (!naChamada()) return;
   const b = e.target.closest("[data-acao]");
   if (b && acoes[b.dataset.acao]) acoes[b.dataset.acao](b, e);
 });
 
 // Caixinhas e menus: muda o registro e redesenha (para atualizar o placar).
 app.addEventListener("change", (e) => {
+  if (!naChamada()) return;
   const el = e.target;
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
@@ -316,6 +326,7 @@ app.addEventListener("change", (e) => {
 
 // Campos de texto: guarda enquanto digita, sem redesenhar (senão o teclado fecha).
 app.addEventListener("input", (e) => {
+  if (!naChamada()) return;
   const el = e.target;
   const c = () => chamadaDe(E, turma().id, dia);
   if (el.id === "busca") {
@@ -369,7 +380,15 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
   e.target.value = "";
   if (!arq) return;
   try {
-    const novo = normalizar(JSON.parse(await arq.text()));
+    const lido = JSON.parse(await arq.text());
+    // Cópia só das provas (do app antigo "Prova Adaptada"): restaura só a parte Provas.
+    if (lido && !Array.isArray(lido.turmas) && Array.isArray(lido.provas)) {
+      if (!(await confirmar(`Trocar as provas deste aparelho pelas da cópia (${lido.provas.length} prova(s))? A Chamada não muda.`, "Restaurar"))) return;
+      await Provas.restaurarCopia(lido); avisar("Provas restauradas."); location.hash = "#provas"; return;
+    }
+    const provasDaCopia = lido?.provas && !Array.isArray(lido.provas) ? lido.provas : null;
+    if (lido) delete lido.provas;
+    const novo = normalizar(lido);
     const n = novo.turmas.reduce((s, t) => s + t.alunos.length, 0);
     const msg = E.turmas.length
       ? `Trocar os dados deste aparelho pela cópia de segurança (${novo.turmas.length} turma(s), ${n} alunos)? O que está aqui agora será substituído.`
@@ -377,6 +396,7 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
     if (!(await confirmar(msg, "Restaurar"))) return;
     E = novo;
     guardar(); aplicarAparencia();
+    if (provasDaCopia) await Provas.restaurarCopia(provasDaCopia);
     location.hash = "#inicio";
     desenhar();
     avisar("Cópia de segurança restaurada.");
@@ -401,8 +421,18 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if (navigator.share) document.body.classList.add("pode-compartilhar");
+// Fontes do Google só para a professora: na tela do aluno (link #p=) nada é baixado de fora.
+if (!location.hash.startsWith("#p=")) {
+  for (const [rel, href, cross] of [["preconnect", "https://fonts.googleapis.com"], ["preconnect", "https://fonts.gstatic.com", true],
+    ["stylesheet", "https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap"]]) {
+    const l = document.createElement("link"); l.rel = rel; l.href = href; if (cross) l.crossOrigin = "";
+    document.head.append(l);
+  }
+}
+
 aplicarAparencia();
 pedirPermanencia();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-desenhar();
+Provas.iniciar({ turma: () => (E.turmas.length ? turma() : null), professora: () => E.professora })
+  .then((jaDesenhou) => { if (!jaDesenhou) desenhar(); });

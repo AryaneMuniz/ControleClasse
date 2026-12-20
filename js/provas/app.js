@@ -1,0 +1,666 @@
+// provas/app.js — a área PROVAS dentro do Controle de Classe: estado (IndexedDB), telas pelo
+// endereço (#provas, #prova-editar/ID, #prova-adaptar/ID, #provas-alunos, #provas-respostas,
+// #provas-aprovacoes, #provas-ajustes...) e os toques. O app principal (../app.js) chama
+// desenhar() quando o endereço é desta área. O aluno faz a prova só pelo link (#p=...).
+
+import { carregar, salvar, vazio, normalizar, hojeISO, encolherImagem, bytesDaImagem } from "./dados.js";
+import { lerDocx } from "./docx-ler.js";
+import { separarQuestoes, novoId } from "./questoes.js";
+import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
+import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido } from "./aprovacao.js";
+import { gerarDocx } from "./docx-escrever.js";
+import { papelHtml } from "./papel.js";
+import { telaInicio, telaEditar, telaAdaptar, telaPerfis, telaAjustes, telaRecebidas, telaResultado, telaAprovacoes, telaPedido } from "./telas.js";
+import { abrirModo, fecharModo, provaTravada } from "./aluno.js";
+import { pedirPermanencia, dadosPermanentes, salvarCopia } from "./copia.js";
+import { codificar, decodificar, hashSenha, semGabarito, limparDoLink, LIMITE_LINK, fimDaValidade } from "./link.js";
+import { reduzirImagem } from "./dados.js";
+
+const app = document.getElementById("app");
+let E = vazio();
+let permanente = false;
+let modoLink = false;        // aberto por um link de prova: só a prova, nada do app
+// Ligação com a Chamada (turmas e alunos), preenchida pelo app principal em iniciar().
+let ctx = { turma: () => null, professora: () => "" };
+const naArea = () => document.body.dataset.area === "provas";
+const sessao = {};          // por prova: { aj, atalhos, alunoId } (atalhos não ficam salvos)
+let trazerAberto = "";      // prova com o painel "trazer questões" aberto
+
+// ---------- guardar ----------
+let tempo = null;
+function guardar(ja = false) {
+  clearTimeout(tempo);
+  const f = async () => { if (!(await salvar(E))) avisar("Não consegui salvar neste aparelho. Salve uma cópia em Ajustes."); };
+  if (ja) f(); else tempo = setTimeout(f, 400);
+}
+
+function avisar(t) {
+  const a = document.getElementById("aviso");
+  a.textContent = t; a.classList.add("on");
+  clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove("on"), 3200);
+}
+
+function confirmar(texto, sim = "Sim") {
+  const d = document.getElementById("dlg");
+  d.querySelector("p").textContent = texto;
+  d.querySelector("[value=ok]").textContent = sim;
+  d.returnValue = "";
+  d.showModal();
+  return new Promise((ok) => d.addEventListener("close", () => ok(d.returnValue === "ok"), { once: true }));
+}
+
+// ---------- rotas ----------
+const ROTAS = { provas: "inicio", "prova-editar": "editar", "prova-adaptar": "adaptar", "provas-alunos": "alunos", "provas-ajustes": "ajustes",
+  "provas-respostas": "respostas", "prova-resultado": "resultado", "provas-aprovacoes": "aprovacoes", "prova-pedido": "pedido" };
+const rota = () => {
+  const [tela, id] = location.hash.slice(1).split("/");
+  return { tela: ROTAS[tela] || "inicio", id };
+};
+// O endereço é da área Provas? (inclui os links: prova #p=, resposta #r=, pedido #a=, devolutiva #d=)
+export const ehDeProvas = (h = location.hash) => /^#[prad]=/.test(h) || h.slice(1).split("/")[0] in ROTAS;
+export const emModoLink = () => modoLink;
+const provaAtual = () => E.provas.find((p) => p.id === rota().id);
+
+function sessaoDe(p) {
+  return (sessao[p.id] ||= { aj: { ...structuredClone(PADRAO), ...(p.aj || {}) }, atalhos: [], alunoId: p.alunoId || "" });
+}
+
+// A prova como o montar() espera: só os campos do tipo escolhido.
+function paraMontar(p) {
+  return {
+    ...p,
+    questoes: p.questoes.map((q) => ({
+      ...q,
+      alternativas: q.tipo === "multipla" ? q.alternativas || [] : [],
+      itensVF: q.tipo === "vf" ? q.itensVF || [] : [],
+      itens: q.tipo === "itens" ? q.itens || [] : [],
+      linhas: q.tipo === "aberta" ? q.linhas ?? 3 : 0,
+    })),
+  };
+}
+const cabecalho = (p) => ({ escola: E.escola, professora: E.professora || ctx.professora(), ...(p.meta || {}), logo: E.logo });
+
+// Abas de dentro da área Provas.
+function subnav(tela) {
+  const abas = [["provas", "Provas"], ["provas-respostas", "Respostas"], ["provas-alunos", "Alunos"],
+    ...(E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : []), ["provas-ajustes", "Ajustes"]];
+  const atual = { inicio: "provas", editar: "provas", adaptar: "provas", respostas: "provas-respostas", resultado: "provas-respostas",
+    alunos: "provas-alunos", aprovacoes: "provas-aprovacoes", pedido: "provas-aprovacoes", ajustes: "provas-ajustes" }[tela];
+  return `<nav class="subnav" aria-label="Provas">${abas.map(([h, t]) => `<a href="#${h}"${h === atual ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+}
+
+// ---------- desenhar ----------
+export function desenhar() {
+  document.body.dataset.area = "provas";
+  if (modoLink) return;
+  const preso = provaTravada();                  // prova travada no tablet: não sai dela
+  if (preso) { if (location.hash !== preso) history.pushState(null, "", preso); return; }
+  const { tela } = rota();
+  const p = provaAtual();
+  const rolagem = scrollY;
+  fecharModo(); document.body.classList.remove("modo-cheio");
+  document.body.dataset.tela = "provas-" + tela;
+  document.querySelectorAll(".barra nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
+  document.getElementById("btAjustes")?.setAttribute("aria-current", "false");
+
+  if (["editar", "adaptar"].includes(tela) && !p) { location.hash = "#provas"; return; }
+  if (tela === "editar") app.innerHTML = subnav(tela) + telaEditar(E, p, trazerAberto === p.id);
+  else if (tela === "adaptar") {
+    const s = sessaoDe(p);
+    const m = montar(paraMontar(p), s.aj);
+    app.innerHTML = subnav(tela) + telaAdaptar(E, p, s, m, ctx.turma());
+    const prev = document.getElementById("previa");
+    prev.innerHTML = papelHtml(m, cabecalho(p));
+    encaixarPrevia();
+    scrollTo(0, desenhar.manter ? rolagem : 0);
+  } else if (tela === "alunos") app.innerHTML = subnav(tela) + telaPerfis(E, ctx.turma());
+  else if (tela === "respostas") app.innerHTML = subnav(tela) + telaRecebidas(E);
+  else if (tela === "aprovacoes") app.innerHTML = subnav(tela) + telaAprovacoes(E);
+  else if (tela === "pedido") {
+    const ped = E.aprovacoes.find((x) => x.id === rota().id);
+    if (!ped) { location.hash = "#provas-aprovacoes"; return; }
+    app.innerHTML = subnav(tela) + telaPedido(E, ped);
+  }
+  else if (tela === "resultado") {
+    const res = E.resultados.find((x) => x.id === rota().id);
+    if (!res) { location.hash = "#provas-respostas"; return; }
+    app.innerHTML = subnav(tela) + telaResultado(E, res);
+  }
+  else if (tela === "ajustes") app.innerHTML = subnav(tela) + telaAjustes(E, permanente);
+  else app.innerHTML = subnav(tela) + telaInicio(E);
+  if (tela === "editar" && desenhar.manter) scrollTo(0, rolagem);
+  desenhar.manter = false;
+  document.querySelectorAll("textarea[data-qc], textarea[data-p]").forEach(crescer);
+}
+// redesenha sem voltar ao topo
+const redesenhar = () => { desenhar.manter = true; desenhar(); };
+
+function encaixarPrevia() {
+  const prev = document.getElementById("previa");
+  if (!prev) return;
+  const larg = prev.clientWidth;
+  prev.style.setProperty("--zoom", Math.min(1, (larg - 2) / 794).toFixed(3));   // 21 cm = 794 px
+}
+addEventListener("resize", encaixarPrevia);
+
+function crescer(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+
+// ---------- abrir Word ----------
+async function abrirWord(arq) {
+  if (/\.pdf$/i.test(arq.name)) { avisar("PDF: abra o arquivo no Word (Arquivo > Abrir), salve como .docx e traga aqui. O Word converte o PDF."); return; }
+  if (!/\.docx$/i.test(arq.name)) { avisar("Escolha um arquivo .docx (Word). Se for .doc antigo, abra no Word e salve como .docx."); return; }
+  avisar("Lendo a prova...");
+  try {
+    const { blocos } = await lerDocx(new Uint8Array(await arq.arrayBuffer()));
+    const lida = separarQuestoes(blocos);
+    if (!lida.questoes.length) avisar("Não achei questões numeradas (1., 2)...). Você pode montar na mão.");
+    for (const q of lida.questoes) {
+      q.imagens = await Promise.all(q.imagens.map(encolherImagem));
+      q.itens ||= [];
+    }
+    const p = {
+      id: novoId(), nome: arq.name.replace(/\.docx$/i, ""), criada: hojeISO(),
+      titulo: lida.titulo, instrucoes: lida.instrucoes, meta: lida.meta, questoes: lida.questoes,
+    };
+    E.provas.push(p);
+    guardar(true);
+    location.hash = `#prova-editar/${p.id}`;
+    avisar(`${p.questoes.length} questões encontradas. Confira e ajuste o que precisar.`);
+  } catch (e) {
+    console.error(e);
+    avisar("Não consegui ler esse Word. Ele abre normalmente no computador?");
+  }
+}
+
+const novaQuestao = () => ({ id: novoId(), tipo: "multipla", enunciado: "", valor: "", imagens: [], alternativas: [{ texto: "", correta: false }, { texto: "", correta: false }], itensVF: [], itens: [], linhas: 3 });
+
+// ---------- arquivo para baixar / compartilhar ----------
+async function entregar(nome, blob) {
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare) {
+    const f = new File([blob], nome, { type: blob.type });
+    try { if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nome }); return; } } catch (e) { if (e?.name === "AbortError") return; }
+  }
+  baixarArquivo(nome, blob);
+}
+function baixarArquivo(nome, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// A prova SEM adaptação, em Word (para anexar no e-mail da direção, como já se faz hoje).
+function wordNormal(p) {
+  const pm = paraMontar(p);
+  pm.questoes = pm.questoes.map((q) => ({ ...q, imagens: q.imagens.map(bytesDaImagem) }));
+  const bytes = gerarDocx(montar(pm, structuredClone(PADRAO)), { ...cabecalho(p), logo: E.logo ? bytesDaImagem(E.logo) : null });
+  return new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+const nomeArq = (p, s) => {
+  const al = E.alunos.find((a) => a.id === s.alunoId);
+  return `${p.nome || p.titulo || "prova"} - adaptada${al ? " - " + al.apelido : ""}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+};
+
+function baixarWord(p) {
+  const s = sessaoDe(p);
+  const pm = paraMontar(p);
+  pm.questoes = pm.questoes.map((q) => ({ ...q, imagens: q.imagens.map(bytesDaImagem) }));
+  const m = montar(pm, s.aj);
+  const cab = cabecalho(p);
+  const bytes = gerarDocx(m, { ...cab, logo: E.logo ? bytesDaImagem(E.logo) : null });
+  entregar(nomeArq(p, s) + ".docx", new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+}
+
+function imprimir(p) {
+  const s = sessaoDe(p);
+  const m = montar(paraMontar(p), s.aj);
+  document.getElementById("impressao").innerHTML = papelHtml(m, cabecalho(p));
+  const t = document.title;
+  document.title = nomeArq(p, s);                  // vira o nome do PDF
+  document.body.classList.add("imprimindo");               // só a folha da prova sai na impressão
+  addEventListener("afterprint", () => { document.title = t; document.body.classList.remove("imprimindo"); }, { once: true });
+  setTimeout(() => print(), 50);
+}
+
+// ---------- enviar link ----------
+async function enviarLink(p, botao, treino = false) {
+  if (!E.senha) { avisar("Cadastre a senha da professora em Ajustes antes: é ela que destrava a prova no tablet do aluno."); return; }
+  botao.disabled = true;
+  try {
+    const s = sessaoDe(p);
+    const montada = treino ? montar(PROVA_TREINO, { ...s.aj, questoes: null, soObjetivas: false }) : montar(paraMontar(p), s.aj);
+    const m = semGabarito(montada);
+    const al = E.alunos.find((a) => a.id === s.alunoId);
+    const sal = novoId();
+    // O gabarito fica AQUI (envio); o link leva só o número do envio.
+    const envio = treino ? null : { id: novoId(), provaId: p.id, nome: p.nome || p.titulo || "Prova", alunoId: al?.id || "", apelido: al?.apelido || "", quando: Date.now(), gab: gabaritoDe(montada) };
+    const ate = treino ? 0 : fimDaValidade(p.validade ?? "7");
+    const base = { v: 1, sal, h: await hashSenha(E.senha, sal), ler: true, apelido: al?.apelido || "",
+      ...(envio ? { e: envio.id } : {}), ...(treino ? { treino: true } : {}), ...(ate ? { ate } : {}) };
+    const temImg = m.paginas.flat().some((q) => q.imagens.length);
+    let link = "";
+    for (const tam of temImg ? [520, 380, 260] : [0]) {
+      const mm = structuredClone(m);
+      for (const q of mm.paginas.flat()) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc || "" })));
+      link = `${location.origin}${location.pathname}#p=${await codificar({ ...base, m: mm })}`;
+      if (link.length <= LIMITE_LINK) break;
+    }
+    if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais para o WhatsApp. Tire ou troque por imagens menores."); return; }
+    if (envio) { E.envios.push(envio); guardar(true); }
+    const titulo = `${treino ? "Treino" : "Prova"}: ${treino ? p.nome || p.titulo || "prova" : m.titulo || p.nome}${al ? " - " + al.apelido : ""}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: titulo, text: `${titulo}. Abra no tablet do aluno:`, url: link }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    await navigator.clipboard.writeText(link);
+    avisar("Link copiado. Cole no WhatsApp para mandar.");
+  } catch (e) {
+    console.error(e); avisar("Não consegui montar o link neste navegador.");
+  } finally { botao.disabled = false; }
+}
+
+// Prova aberta por link: só a prova, travada; destrava com a senha da professora.
+async function abrirLink(cod) {
+  modoLink = true;
+  document.body.classList.add("modo-link");
+  let d;
+  try { d = limparDoLink(await decodificar(cod)); } catch {
+    app.innerHTML = `<p class="vazio">Este link de prova está incompleto. Peça para a professora mandar de novo.</p>`; return;
+  }
+  const chave = "prova-link-" + (await hashSenha(cod.slice(0, 4000), "progresso")).slice(0, 16);
+  let comecou = false;
+  try { comecou = !!localStorage.getItem(chave); } catch { /* ok */ }
+  if (d.ate && Date.now() > d.ate && !comecou) {
+    app.innerHTML = `<section class="modo-fim"><h2>Este link venceu</h2><p>Peça para a professora mandar um link novo.</p></section>`; return;
+  }
+  const fim = () => { app.innerHTML = `<section class="modo-fim"><h2>Prova encerrada</h2><p>Pode fechar esta página.</p></section>`; };
+  abrirModo(app, d.m, fim, { link: true, temSenha: true, ler: d.ler, apelido: d.apelido, chave, envio: d.e, treino: d.treino, conferir: async (pin) => (await hashSenha(pin, d.sal)) === d.h });
+}
+
+// Vai para a tela; se já estiver nela, só redesenha (trocar para o mesmo # não avisa nada).
+function navegar(alvo) { if (location.hash === alvo) desenhar(); else location.hash = alvo; }
+
+// ---------- aprovação pela direção ----------
+// Manda por WhatsApp (ou copia). Devolve false se a pessoa cancelou.
+async function compartilhar(titulo, texto, link) {
+  if (navigator.share) {
+    try { await navigator.share({ title: titulo, text: texto, url: link }); return true; } catch (e) { if (e?.name === "AbortError") return false; }
+  }
+  try { await navigator.clipboard.writeText(`${texto}\n${link}`); avisar("Link copiado. Cole no WhatsApp para mandar."); return true; }
+  catch { open(`https://wa.me/?text=${encodeURIComponent(`${texto}\n${link}`)}`, "_blank"); return true; }
+}
+const endereco = () => `${location.origin}${location.pathname}`;
+
+// Abre o e-mail da pessoa já com destinatário, assunto e o link. Alguns programas de e-mail
+// cortam textos muito longos: aí o link vai copiado e a pessoa cola.
+async function enviarEmail(para, assunto, texto, link) {
+  let corpo = `${texto}\n\n${link}\n`;
+  if (link.length > 7000) {
+    try { await navigator.clipboard.writeText(link); } catch { /* ok */ }
+    corpo = `${texto}\n\n[O link é grande e foi copiado: cole aqui.]\n`;
+    avisar("O link foi copiado: cole no corpo do e-mail.");
+  }
+  location.href = `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+  return true;
+}
+
+async function pedirAprovacao(p, botao, porEmail = false) {
+  if (porEmail && !emailValido(E.emailDirecao)) { avisar("Cadastre o e-mail da direção em Ajustes."); return; }
+  if (!E.professora.trim()) { avisar("Escreva seu nome em Ajustes (Professora): é por ele que a direção organiza os pedidos."); return; }
+  if (!p.questoes.length) { avisar("A prova ainda não tem questões."); return; }
+  botao.disabled = true;
+  try {
+    const ver = (p.aprovacao?.versao || 0) + 1;
+    const pedido = { v: 1, t: "aprov", id: novoId(), pid: p.id, ver, prof: E.professora.trim(), email: emailValido(E.emailProf), quando: Date.now(), prova: provaParaPedido(p) };
+    const temImg = pedido.prova.questoes.some((q) => q.imagens.length);
+    let link = "";
+    for (const tam of temImg ? [700, 520, 380] : [0]) {
+      const pp = structuredClone(pedido);
+      for (const q of pp.prova.questoes) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc })));
+      link = `${endereco()}#a=${await codificar(pp)}`;
+      if (link.length <= LIMITE_LINK) break;
+    }
+    if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais. Tire ou troque por imagens menores."); return; }
+    const nome = p.nome || p.titulo || "Prova";
+    const texto = porEmail
+      ? `Olá,\n\nSegue a prova "${nome}"${ver > 1 ? ` (versão ${ver}, com as alterações pedidas)` : ""} para aprovação. O Word vai em anexo.\n\nPode responder este e-mail normalmente. Se preferir, pelo link abaixo dá para ler com o gabarito e aprovar com um toque.\n\n${E.professora.trim()}\n\nLink:`
+      : `Prova para aprovação: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}, de ${E.professora.trim()}. Abra para ler e aprovar:`;
+    const arquivo = `${nome} - para aprovação${ver > 1 ? ` v${ver}` : ""}.docx`.replace(/[\\/:*?"<>|]+/g, " ");
+    if (porEmail) baixarArquivo(arquivo, wordNormal(p));        // a professora anexa, como hoje
+    const ok = porEmail ? await enviarEmail(emailValido(E.emailDirecao), `Aprovação de prova: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}`, texto, link)
+      : await compartilhar(`Aprovação: ${nome}`, texto, link);
+    if (!ok) return;
+    const a = (p.aprovacao ||= { historico: [] });
+    a.historico.push({ id: pedido.id, versao: ver, enviado: pedido.quando, status: "aguardando", comentario: "" });
+    Object.assign(a, { status: "aguardando", pedidoId: pedido.id, versao: ver, enviado: pedido.quando, assinatura: assinatura(p), comentario: "" });
+    guardar(true); redesenhar();
+  } catch (e) {
+    console.error(e); avisar("Não consegui montar o link neste navegador.");
+  } finally { botao.disabled = false; }
+}
+
+// Direção: chegou um pedido (#a=...)
+async function receberPedido(cod) {
+  let d;
+  try { d = limparPedido(await decodificar(cod)); } catch { avisar("Este link de aprovação está incompleto. Peça para mandar de novo."); return false; }
+  const ja = E.aprovacoes.find((x) => x.id === d.id);
+  if (!ja) E.aprovacoes.push({ ...d, recebido: Date.now(), status: "pendente", comentario: "" });
+  guardar(true);
+  navegar(`#prova-pedido/${d.id}`);
+  return true;
+}
+
+async function responderPedido(ped, st, botao) {
+  const c = (document.getElementById("comentarioDirecao")?.value || "").trim();
+  if (st === "alterar" && !c) { avisar("Escreva o que precisa mudar."); document.getElementById("comentarioDirecao")?.focus(); return; }
+  botao.disabled = true;
+  try {
+    const dev = { v: 1, t: "dev", id: ped.id, pid: ped.pid, ver: ped.ver, st, c, quando: Date.now() };
+    const link = `${endereco()}#d=${await codificar(dev)}`;
+    const nome = ped.prova.nome || ped.prova.titulo || "Prova";
+    const texto = `Prova "${nome}": ${st === "aprovada" ? "APROVADA" : "precisa de alterações"}.${c ? `\n\n${c}` : ""}\n\nAbra no app para ver:`;
+    const ok = ped.email ? await enviarEmail(ped.email, `Prova ${st === "aprovada" ? "aprovada" : "com alterações"}: ${nome}`, texto, link)
+      : await compartilhar(`Resposta da direção: ${nome}`, texto, link);
+    if (!ok) return;
+    Object.assign(ped, { status: st, comentario: c, respondido: dev.quando });
+    guardar(true); redesenhar();
+  } finally { botao.disabled = false; }
+}
+
+// Professora: chegou a resposta da direção (#d=...)
+async function receberDevolutiva(cod) {
+  let dev;
+  try { dev = limparDevolutiva(await decodificar(cod)); } catch { avisar("Esta resposta da direção está incompleta."); return false; }
+  const p = E.provas.find((x) => x.id === dev.pid);
+  if (!p) { avisar("Esta resposta é de uma prova que não está neste aparelho."); return false; }
+  const r = aplicarDevolutiva(p, dev);
+  if (r === "desconhecida") { avisar("Não achei este pedido de aprovação nesta prova."); return false; }
+  guardar(true);
+  const nome = p.nome || p.titulo || "Prova";
+  avisar(r === "antiga" ? `Resposta de uma versão anterior de "${nome}" registrada.` : r === "aprovada" ? `"${nome}" foi aprovada.` : `"${nome}": a direção pediu alterações.`);
+  navegar(r === "alterar" ? `#prova-editar/${p.id}` : "#provas");
+  return true;
+}
+
+// Resposta do aluno que voltou (#r=... ou colada): guarda e mostra corrigida.
+async function receberResposta(cod) {
+  let r;
+  try { r = limparResposta(await decodificar(cod)); } catch { avisar("Essa resposta está incompleta. Peça para mandar de novo."); return false; }
+  const ja = r.e && E.resultados.find((x) => x.envioId === r.e);
+  const res = ja || { id: novoId(), envioId: r.e };
+  Object.assign(res, { recebido: Date.now(), r });
+  if (!ja) E.resultados.push(res);
+  guardar(true);
+  navegar(`#prova-resultado/${res.id}`);
+  return true;
+}
+
+// ---------- toques ----------
+document.addEventListener("click", async (e) => {
+  if (!naArea() || modoLink) return;
+  const b = e.target.closest("[data-acao], [data-atalho]");
+  if (!b || b.tagName === "INPUT" && b.type === "file") return;
+  const p = provaAtual();
+  const qEl = b.closest("[data-q]");
+  const q = qEl && p?.questoes.find((x) => x.id === qEl.dataset.q);
+  const acao = b.dataset.acao;
+
+  if (b.dataset.atalho) {                                     // chips dos atalhos
+    const s = sessaoDe(p);
+    const k = b.dataset.atalho;
+    s.atalhos = s.atalhos.includes(k) ? s.atalhos.filter((x) => x !== k) : [...s.atalhos, k];
+    s.aj = { ...juntarAtalhos(s.atalhos), questoes: s.aj.questoes };
+    s.alunoId = "";
+    p.aj = s.aj; p.alunoId = ""; guardar();
+    return redesenhar();
+  }
+
+  switch (acao) {
+    case "prova-branco": {
+      const n = { id: novoId(), nome: "Prova nova", criada: hojeISO(), titulo: "", instrucoes: [], meta: {}, questoes: [novaQuestao()] };
+      E.provas.push(n); guardar(true);
+      location.hash = `#prova-editar/${n.id}`;
+      return;
+    }
+    case "prova-apagar": {
+      const alvo = E.provas.find((x) => x.id === b.dataset.id);
+      if (!alvo || !(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}" deste aparelho?`, "Apagar"))) return;
+      E.provas = E.provas.filter((x) => x !== alvo); guardar(true); return desenhar();
+    }
+    case "q-mais": {
+      const i = b.dataset.depois ? p.questoes.findIndex((x) => x.id === b.dataset.depois) + 1 : 0;
+      p.questoes.splice(i, 0, novaQuestao()); guardar(); return redesenhar();
+    }
+    case "q-subir": case "q-descer": {
+      const i = p.questoes.indexOf(q), j = acao === "q-subir" ? i - 1 : i + 1;
+      [p.questoes[i], p.questoes[j]] = [p.questoes[j], p.questoes[i]]; guardar(); return redesenhar();
+    }
+    case "q-apagar":
+      if (!(await confirmar("Tirar esta questão da prova?", "Tirar"))) return;
+      p.questoes = p.questoes.filter((x) => x !== q); guardar(); return redesenhar();
+    case "destacar": {
+      const t = qEl.querySelector("textarea[data-qc=enunciado]");
+      const [a, z] = [t.selectionStart, t.selectionEnd];
+      if (a === z) { avisar("Selecione as palavras primeiro."); return; }
+      const sel = t.value.slice(a, z);
+      const tirar = /^\*\*[\s\S]+\*\*$/.test(sel);
+      t.value = t.value.slice(0, a) + (tirar ? sel.slice(2, -2) : `**${sel.trim()}**`) + t.value.slice(z);
+      q.enunciado = t.value; guardar(); return;
+    }
+    case "certa":
+      q.alternativas.forEach((x, k) => { x.correta = k === Number(b.dataset.i); }); guardar(); return;
+    case "sub-mais":
+      (q[b.dataset.sub] ||= []).push(b.dataset.sub === "itens" ? { texto: "", linhas: 2 } : b.dataset.sub === "alternativas" ? { texto: "", correta: false } : { texto: "" });
+      guardar(); return redesenhar();
+    case "sub-apagar":
+      q[b.dataset.sub].splice(Number(b.dataset.i), 1); guardar(); return redesenhar();
+    case "trazer-abrir": trazerAberto = p.id; return redesenhar();
+    case "trazer-fechar": trazerAberto = ""; return redesenhar();
+    case "trazer-ok": {
+      const marcadas = [...document.querySelectorAll("[data-trazer]:checked")].map((x) => x.dataset.trazer.split(":"));
+      if (!marcadas.length) { avisar("Marque as questões que quer trazer."); return; }
+      for (const [pid, qid] of marcadas) {
+        const orig = E.provas.find((x) => x.id === pid)?.questoes.find((x) => x.id === qid);
+        if (orig) p.questoes.push({ ...structuredClone(orig), id: novoId() });
+      }
+      trazerAberto = ""; guardar(true);
+      avisar(`${marcadas.length} quest${marcadas.length > 1 ? "ões trazidas" : "ão trazida"} para o fim da prova.`);
+      return redesenhar();
+    }
+    case "img-apagar":
+      q.imagens.splice(Number(b.dataset.i), 1); guardar(); return redesenhar();
+    case "baixar-word": return baixarWord(p);
+    case "imprimir": return imprimir(p);
+    case "enviar-link": return enviarLink(p, b);
+    case "enviar-treino": return enviarLink(p, b, true);
+    case "pedir-aprovacao": case "pedir-aprovacao-email": return pedirAprovacao(E.provas.find((x) => x.id === b.dataset.id) || p, b, acao === "pedir-aprovacao-email");
+    case "aprovar": case "pedir-alteracao": case "reenviar-resposta": {
+      const ped = E.aprovacoes.find((x) => x.id === rota().id);
+      if (!ped) return;
+      if (acao === "reenviar-resposta") return responderPedido(ped, ped.status, b);
+      return responderPedido(ped, acao === "aprovar" ? "aprovada" : "alterar", b);
+    }
+    case "marcar-aprovada": case "marcar-alterar": {
+      const alvo = E.provas.find((x) => x.id === b.dataset.id);
+      const a = alvo?.aprovacao;
+      if (!a) return;
+      const c = (document.getElementById("comentarioManual")?.value || "").trim();
+      const st = acao === "marcar-aprovada" ? "aprovada" : "alterar";
+      if (st === "alterar" && !c) { avisar("Escreva o que a direção pediu para mudar."); return; }
+      const h = a.historico.find((x) => x.id === a.pedidoId);
+      Object.assign(a, { status: st, comentario: c, respondido: Date.now() });
+      if (h) Object.assign(h, { status: st, comentario: c, respondido: a.respondido, manual: true });
+      guardar(true); return redesenhar();
+    }
+    case "mudar-decisao": {
+      const ped = E.aprovacoes.find((x) => x.id === rota().id);
+      if (ped) { ped.status = "pendente"; guardar(); redesenhar(); }
+      return;
+    }
+    case "pedido-apagar": {
+      const ped = E.aprovacoes.find((x) => x.id === b.dataset.id);
+      if (!ped || !(await confirmar("Tirar este pedido do seu painel?", "Tirar"))) return;
+      E.aprovacoes = E.aprovacoes.filter((x) => x !== ped); guardar(true);
+      location.hash = "#provas-aprovacoes"; return desenhar();
+    }
+    case "resp-colar": {
+      const cod = codigoDaResposta(document.getElementById("colarResp")?.value);
+      if (!cod) { avisar("Cole a mensagem que o aluno mandou (com o link)."); return; }
+      return receberResposta(cod);
+    }
+    case "resultado-apagar": {
+      const res = E.resultados.find((x) => x.id === b.dataset.id);
+      if (!res || !(await confirmar("Apagar esta resposta deste aparelho?", "Apagar"))) return;
+      E.resultados = E.resultados.filter((x) => x !== res); guardar(true);
+      if (rota().tela === "resultado") { location.hash = "#provas-respostas"; return; }
+      return desenhar();
+    }
+    case "perfil-salvar": {
+      const da = document.getElementById("alunoTurma")?.value || "";
+      const doTurma = da && ctx.turma()?.alunos.find((a) => a.id === da);
+      const ap = doTurma ? doTurma.nome.trim().split(/\s+/)[0] : document.getElementById("apelidoNovo").value.trim();
+      if (!ap) { avisar("Escolha o aluno da turma ou escreva um apelido."); return; }
+      const s = sessaoDe(p);
+      const { questoes, ...aj } = s.aj;
+      const velho = doTurma && E.alunos.find((a) => a.classeId === doTurma.id);
+      if (velho) { velho.aj = aj; s.alunoId = velho.id; p.alunoId = velho.id; guardar(true); avisar(`Adaptações de ${doTurma.nome} atualizadas.`); return redesenhar(); }
+      const novo = { id: novoId(), apelido: ap, aj, ...(doTurma ? { classeId: doTurma.id } : {}) };
+      E.alunos.push(novo); s.alunoId = novo.id; p.alunoId = novo.id; guardar(true);
+      avisar(`Perfil de ${ap} salvo.`); return redesenhar();
+    }
+    case "perfil-atualizar": {
+      const s = sessaoDe(p);
+      const al = E.alunos.find((a) => a.id === s.alunoId);
+      const { questoes, ...aj } = s.aj;
+      if (al) { al.aj = aj; guardar(true); avisar(`Perfil de ${al.apelido} atualizado.`); }
+      return;
+    }
+    case "perfil-apagar": {
+      const al = E.alunos.find((a) => a.id === b.dataset.id);
+      if (!al || !(await confirmar(`Apagar o perfil de ${al.apelido}?`, "Apagar"))) return;
+      E.alunos = E.alunos.filter((a) => a !== al); guardar(true); return desenhar();
+    }
+    case "logo-tirar":
+      E.logo = null; guardar(true); return desenhar();
+    case "copia-salvar": {
+      const r = await salvarCopia(`provas-adaptadas-${hojeISO()}.json`, JSON.stringify(E));
+      if (r !== "cancelado") avisar("Cópia salva."); return;
+    }
+    case "apagar-tudo":
+      if (!(await confirmar("Apagar as provas, as adaptações, as respostas e o cabeçalho deste aparelho? A Chamada não muda. Não dá para desfazer (a não ser que você tenha uma cópia).", "Apagar as provas"))) return;
+      E = vazio(); guardar(true); location.hash = "#provas"; return desenhar();
+  }
+});
+
+document.addEventListener("input", (e) => {
+  if (!naArea() || modoLink) return;
+  const t = e.target;
+  const p = provaAtual();
+  if (t.dataset.e === "senha") { t.value = t.value.replace(/\D/g, "").slice(0, 6); E.senha = t.value.length >= 4 ? t.value : ""; guardar(); return; }
+  if (t.dataset.e) { E[t.dataset.e] = t.value; guardar(); return; }
+  if (t.dataset.apelido) { const al = E.alunos.find((a) => a.id === t.dataset.apelido); if (al) { al.apelido = t.value; guardar(); } return; }
+  if (!p) return;
+  if (t.dataset.p) {
+    if (t.dataset.p === "instrucoes") p.instrucoes = t.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    else if (t.dataset.p.startsWith("meta.")) (p.meta ||= {})[t.dataset.p.slice(5)] = t.value;
+    else p[t.dataset.p] = t.value;
+    if (t.tagName === "TEXTAREA") crescer(t);
+    guardar(); return;
+  }
+  const qEl = t.closest("[data-q]");
+  const q = qEl && p.questoes.find((x) => x.id === qEl.dataset.q);
+  if (!q) return;
+  if (t.dataset.img) { const im = q.imagens[Number(t.dataset.img)]; if (im) { im.desc = t.value; guardar(); } return; }
+  if (t.dataset.qc && t.dataset.qc !== "tipo") {
+    q[t.dataset.qc] = t.type === "number" ? Math.max(0, Number(t.value) || 0) : t.value;
+    if (t.tagName === "TEXTAREA") crescer(t);
+    guardar(); return;
+  }
+  if (t.dataset.sub && t.type !== "radio") {
+    const item = q[t.dataset.sub][Number(t.dataset.i)];
+    if (t.dataset.campo === "linhas") item.linhas = Math.max(0, Number(t.value) || 0);
+    else if (t.dataset.campo === "certa") item.certa = t.value;
+    else item.texto = t.value;
+    guardar();
+  }
+});
+
+document.addEventListener("change", async (e) => {
+  if (!naArea() || modoLink) return;
+  const t = e.target;
+  const p = provaAtual();
+  if (t.id === "arquivoWord" && t.files[0]) { await abrirWord(t.files[0]); t.value = ""; return; }
+  if (t.dataset.acao === "logo" && t.files[0]) {
+    const f = t.files[0];
+    E.logo = await encolherImagem({ tipo: f.type || "image/png", dados: new Uint8Array(await f.arrayBuffer()) });
+    guardar(true); avisar("Logo pronta. Ela entra no cabeçalho das provas."); return desenhar();
+  }
+  if (t.dataset.acao === "copia-abrir" && t.files[0]) {
+    try {
+      const novo = normalizar(JSON.parse(await t.files[0].text()));
+      if (!(await confirmar(`Trocar o que está neste aparelho pela cópia (${novo.provas.length} provas, ${novo.alunos.length} perfis)?`, "Trocar"))) return;
+      E = novo; guardar(true); avisar("Cópia aberta."); location.hash = "#provas"; desenhar();
+    } catch (err) { avisar(err.message || "Esse arquivo não é uma cópia do app."); }
+    t.value = ""; return;
+  }
+  if (!p) return;
+  const qEl = t.closest("[data-q]");
+  const q = qEl && p.questoes.find((x) => x.id === qEl.dataset.q);
+  if (t.dataset.qc === "tipo" && q) {
+    q.tipo = t.value;
+    if (q.tipo === "multipla" && !q.alternativas?.length) q.alternativas = [{ texto: "", correta: false }, { texto: "", correta: false }];
+    if (q.tipo === "vf" && !q.itensVF?.length) q.itensVF = [{ texto: "" }];
+    if (q.tipo === "itens" && !q.itens?.length) q.itens = [{ texto: "", linhas: 2 }, { texto: "", linhas: 2 }];
+    guardar(); return redesenhar();
+  }
+  if (t.dataset.acao === "img-mais" && t.files[0] && q) {
+    const f = t.files[0];
+    q.imagens.push(await encolherImagem({ tipo: f.type || "image/png", dados: new Uint8Array(await f.arrayBuffer()) }));
+    guardar(); return redesenhar();
+  }
+  // tela Adaptar
+  const s = rota().tela === "adaptar" ? sessaoDe(p) : null;
+  if (!s) return;
+  if (t.id === "validadeSel") { p.validade = t.value; guardar(); return; }
+  if (t.id === "perfilSel") {
+    const al = E.alunos.find((a) => a.id === t.value);
+    s.alunoId = t.value; s.atalhos = [];
+    s.aj = { ...structuredClone(PADRAO), ...(al?.aj || {}), questoes: s.aj.questoes };
+  } else if (t.dataset.aj) {
+    s.aj[t.dataset.aj] = t.type === "checkbox" ? t.checked : Number(t.value);
+  } else if (t.dataset.qsel) {
+    const todas = p.questoes.map((x) => x.id);
+    const marcadas = new Set(s.aj.questoes || todas);
+    t.checked ? marcadas.add(t.dataset.qsel) : marcadas.delete(t.dataset.qsel);
+    s.aj.questoes = marcadas.size === todas.length ? null : todas.filter((id) => marcadas.has(id));
+  } else if (t.dataset.orient) {
+    const o = new Set(s.aj.orientacoes);
+    t.checked ? o.add(t.dataset.orient) : o.delete(t.dataset.orient);
+    s.aj.orientacoes = [...o];
+  } else return;
+  p.aj = s.aj; p.alunoId = s.alunoId; guardar();
+  redesenhar();
+});
+
+// ---------- começar (chamado pelo app principal) ----------
+// Devolve true se a tela já foi desenhada aqui (link de prova, resposta, pedido ou devolutiva).
+export async function iniciar(ligacao) {
+  ctx = { ...ctx, ...ligacao };
+  if (location.hash.startsWith("#p=")) { document.body.dataset.area = "provas"; await abrirLink(location.hash.slice(3)); return true; }
+  E = await carregar();
+  const chegou = { "#r=": [receberResposta, "#provas-respostas"], "#a=": [receberPedido, "#provas-aprovacoes"], "#d=": [receberDevolutiva, "#provas"] }[location.hash.slice(0, 3)];
+  if (chegou) {                                          // link de resposta / pedido / devolutiva
+    const cod = location.hash.slice(3);
+    history.replaceState(null, "", chegou[1]);
+    if (!(await chegou[0](cod))) desenhar();
+    permanente = await dadosPermanentes();
+    return true;
+  }
+  permanente = await dadosPermanentes();
+  return false;
+}
+
+// Cópia de segurança junto com a da Chamada.
+export const dadosParaCopia = () => E;
+export async function restaurarCopia(d) { E = normalizar(d); await salvar(E); }
+export async function apagarProvas() { E = vazio(); await salvar(E); }
+export const resumoCopia = (d) => `${d?.provas?.length || 0} prova(s)`;
