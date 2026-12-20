@@ -22,6 +22,7 @@ const imagem = (i) => (typeof i?.src === "string" && i.src.length < 400000 && /^
 export function limparAj(aj) {
   const r = {};
   for (const [k, v] of Object.entries(PADRAO)) {
+    if (k === "som") continue;          // como a prova chega ao aluno, não o conteúdo: não mexe na aprovação
     if (k === "questoes") r[k] = null;
     else if (k === "orientacoes") r[k] = lista(aj?.orientacoes, 20).filter((x) => x in ORIENTACOES);
     else r[k] = typeof aj?.[k] === typeof v ? aj[k] : v;

@@ -63,3 +63,25 @@ test("o pedido da adaptada leva só adaptações conhecidas", () => {
   assert.deepEqual(ped.prova.adaptacao.aj.orientacoes, ["ledor"]);
   assert.equal(situacao(alvo), null);
 });
+
+test("prova com som: só ela vai por link; as antigas que já foram por link continuam com som", () => {
+  const E = normalizar({
+    provas: [{ id: "p1", questoes: [], adaptadas: [
+      { id: "a1", aj: { letra: 18 } },                       // só Word/PDF
+      { id: "a2", aj: { letra: 14 } },                       // já foi por link
+      { id: "a3", aj: { orientacoes: ["ledor"] } },          // pedia ledor
+      { id: "a4", aj: { som: false, vozVel: 0.7 } },         // já decidido: respeita
+    ] }],
+    alunos: [{ id: "x", aj: { vozVel: 0.7 } }],
+    envios: [{ id: "e1", adId: "a2" }],
+  });
+  assert.deepEqual(E.provas[0].adaptadas.map((a) => a.aj.som), [false, true, true, false]);
+  assert.equal(E.alunos[0].aj.som, true);
+});
+
+test("marcar 'Prova com som' não tira a aprovação da adaptada", () => {
+  const p = { id: "p1", nome: "Prova Teste", questoes: [], adaptadas: [{ id: "a1", aj: { letra: 18 } }] };
+  const antes = assinatura(alvoAprov(p, p.adaptadas[0]));
+  p.adaptadas[0].aj = { ...p.adaptadas[0].aj, som: true };
+  assert.equal(assinatura(alvoAprov(p, p.adaptadas[0])), antes);
+});

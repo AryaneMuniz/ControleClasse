@@ -58,9 +58,20 @@ export function comAdaptadas(p) {
   return { ...resto, adaptadas: tem ? [{ id: "a" + String(p.id || "1").replace(/[^A-Za-z0-9]/g, "").slice(0, 30), nome: "", alunoId: alunoId || "", aj: aj || {} }] : [] };
 }
 
+// Antes de existir "Prova com som", qualquer adaptada ia por link. Fica marcada como com som
+// a que já foi por link, tinha a voz ajustada ou pedia ledor; as outras ficam só Word/PDF.
+function marcarSom(aj, jaFoiPorLink = false) {
+  if (!aj || typeof aj !== "object" || "som" in aj) return aj;
+  const som = jaFoiPorLink || (aj.vozVel != null && aj.vozVel !== 0.9) || (aj.orientacoes || []).includes("ledor");
+  return { ...aj, som };
+}
+
 export function normalizar(e) {
   if (!e || typeof e !== "object" || !Array.isArray(e.provas)) throw new Error("Esse arquivo não é uma cópia do Adaptador de Provas.");
-  return { ...vazio(), ...e, provas: e.provas.map(comAdaptadas), alunos: Array.isArray(e.alunos) ? e.alunos : [], envios: Array.isArray(e.envios) ? e.envios : [], resultados: Array.isArray(e.resultados) ? e.resultados : [], aprovacoes: Array.isArray(e.aprovacoes) ? e.aprovacoes : [] };
+  const envios = Array.isArray(e.envios) ? e.envios : [];
+  const provas = e.provas.map(comAdaptadas).map((p) => ({ ...p, adaptadas: p.adaptadas.map((ad) => ({ ...ad, aj: marcarSom(ad.aj, envios.some((x) => x.adId === ad.id)) })) }));
+  const alunos = (Array.isArray(e.alunos) ? e.alunos : []).map((a) => ({ ...a, aj: marcarSom(a.aj) }));
+  return { ...vazio(), ...e, provas, alunos, envios, resultados: Array.isArray(e.resultados) ? e.resultados : [], aprovacoes: Array.isArray(e.aprovacoes) ? e.aprovacoes : [] };
 }
 
 export const hojeISO = () => {

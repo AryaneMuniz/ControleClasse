@@ -323,6 +323,7 @@ async function montarLinkAluno(p, ad, treino) {
 }
 
 async function enviarLink(p, ad, botao, treino = false) {
+  if (!sessaoDe(ad).aj.som) { avisar("Só a prova com som vai por link. Marque \"Prova com som\" nas adaptações."); return; }
   if (!E.senha) {
     avisar("Antes, crie a senha da professora (4 a 6 números): é ela que destrava a prova no tablet do aluno.");
     navegar("#provas-ajustes"); setTimeout(() => document.querySelector('[data-e="senha"]')?.focus(), 300); return;

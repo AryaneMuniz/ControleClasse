@@ -35,8 +35,9 @@ export const GRUPOS = [
     { k: "linhasExtra", rot: "Linhas a mais para escrever", ops: [[0, "Nenhuma"], [1, "+1"], [2, "+2"], [3, "+3"], [4, "+4"]] },
     { k: "imagensMaiores", rot: "Imagens maiores" },
   ] },
-  { titulo: "Na tela do aluno (link)", campos: [
-    { k: "vozVel", rot: "Velocidade da voz", ops: [[0.7, "Devagar"], [0.9, "Normal"], [1.05, "Um pouco mais rápida"]] },
+  { titulo: "Prova com som (no tablet)", campos: [
+    { k: "som", rot: "Prova com som: o aluno faz no tablet e ouve as questões (vai por link)" },
+    { k: "vozVel", soComSom: true, rot: "Velocidade da voz", ops: [[0.7, "Devagar"], [0.9, "Normal"], [1.05, "Um pouco mais rápida"]] },
   ] },
 ];
 
@@ -56,6 +57,7 @@ export function resumoAj(aj) {
 function itensDoGrupo(g, aj) {
   const r = [];
   for (const c of g.campos) {
+    if (c.soComSom && !aj.som) continue;
     const v = aj[c.k];
     if (c.ops) { const op = c.ops.find(([x]) => x === v); if (op && v && !(c.k === "letra" && v === 14) && !(c.k === "entrelinhas" && v === 1.15) && !(c.k === "vozVel" && v === 0.9)) r.push(c.k === "vozVel" ? `Voz ${op[1].toLowerCase()}` : c.k === "letra" ? `Letra ${v}` : c.k === "entrelinhas" ? `Entrelinhas ${op[1].toLowerCase()}` : c.k === "alternativasMax" ? `Alternativas: ${op[1].toLowerCase()}` : c.k === "linhasExtra" ? `${op[1]} linhas` : op[1]); }
     else if (v) r.push(c.rot);
@@ -84,7 +86,7 @@ function listaAdaptadas(E, p, turma) {
       <div class="adaptada-bts">
         <button class="botao claro" data-acao="baixar-word" ${d}>${icone("word")} Word</button>
         <button class="botao claro" data-acao="imprimir" ${d}>${icone("imprimir")} PDF</button>
-        <button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>
+        ${ad.aj?.som ? `<button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>` : ""}
         <a class="botao claro" href="#prova-adaptar/${p.id}/${ad.id}">${icone("adaptar")} Ajustar</a>
         ${botoesAprovacao(E, alvo)}
       </div>
@@ -97,7 +99,7 @@ export function telaInicio(E, turma) {
   const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
   return `
   <section class="boas-vindas">
-    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word, PDF ou link para o tablet do aluno.</p>
+    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word ou PDF, e a prova com som vai por link para o tablet do aluno.</p>
     <div class="acoes-inicio">
       <label class="botao grande" for="arquivoWord">${icone("word")} Abrir prova do Word</label>
       <button class="botao claro" data-acao="prova-branco">${icone("mais")} Começar em branco</button>
@@ -293,7 +295,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
         <p class="dica">Para um grupo de alunos com as mesmas adaptações. Para um aluno só, não precisa.</p>
       </section>
       <p class="passo-tit">2. Marque as adaptações <button class="botao claro so-celular" data-acao="ver-previa">${icone("olho")} Ver como fica</button></p>
-      ${GRUPOS.map((g) => { const marc = itensDoGrupo(g, aj); return grupo(g.titulo, marc.length ? marc.join(" · ") : "Nada marcado", g.campos.map((c) => campoAj(c, aj)).join("")); }).join("")}
+      ${GRUPOS.map((g) => { const marc = itensDoGrupo(g, aj); return grupo(g.titulo, marc.length ? marc.join(" · ") : "Nada marcado", g.campos.filter((c) => !c.soComSom || aj.som).map((c) => campoAj(c, aj)).join("")); }).join("")}
       ${grupo("Questões que entram", escolhidas ? `${escolhidas.length} de ${p.questoes.length}` : `Todas (${p.questoes.length})`, `
         <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>`)}
       ${grupo("Orientações para quem aplica", aj.orientacoes.length ? `${aj.orientacoes.length} marcada${aj.orientacoes.length > 1 ? "s" : ""}` : "Nenhuma", `
@@ -311,18 +313,18 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
       <div class="saidas">
         <button class="botao" data-acao="baixar-word">${icone("word")} Baixar Word</button>
         <button class="botao" data-acao="imprimir">${icone("imprimir")} Imprimir ou PDF</button>
-        <button class="botao" data-acao="enviar-link">${icone("copia")} Enviar link</button>
+        ${aj.som ? `<button class="botao" data-acao="enviar-link">${icone("copia")} Enviar link</button>` : ""}
       </div>
       <div class="linha-bts">
         <button class="botao claro" data-acao="adapt-nova">${icone("mais")} Adaptar para outro aluno</button>
         <button class="botao claro" data-acao="adapt-nova" data-copiar="1">${icone("copia")} Copiar esta e mudar</button>
         <button class="botao claro perigo-texto" data-acao="adapt-apagar">${icone("lixo")} Apagar esta adaptação</button>
       </div>
-      <div class="link-opcoes">
+      ${aj.som ? `<div class="link-opcoes">
         <label class="op-sel"><span>O link abre</span><select id="validadeSel">${[["hoje", "Só hoje"], ["7", "Por 7 dias"], ["30", "Por 30 dias"], ["0", "Sem prazo"]].map(([v, t]) => `<option value="${v}"${(p.validade ?? "7") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <button class="botao claro" data-acao="enviar-treino">${icone("tablet")} Link de treino</button>
       </div>
-      <p class="dica">O treino tem 3 perguntas fáceis, com as mesmas adaptações, para o aluno aprender a usar e você testar o som antes da prova. Não vale nota.</p>
+      <p class="dica">O treino tem 3 perguntas fáceis, com as mesmas adaptações, para o aluno aprender a usar e você testar o som antes da prova. Não vale nota.</p>` : `<p class="dica">O link para o tablet é só para a prova com som. Para mandar por link, marque "Prova com som" nas adaptações.</p>`}
       ${m.avisos.length ? `<div class="avisos">${m.avisos.map((a) => `<p>${esc(a)} <a href="#prova-editar/${p.id}">Revisar</a></p>`).join("")}</div>` : ""}
       <div class="previa" id="previa"></div>
     </div>

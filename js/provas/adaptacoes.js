@@ -25,6 +25,7 @@ export const PADRAO = {
   checkFeito: false,     // quadradinho "Terminei" em cada questão
   mensagemInicio: false, // mensagem acolhedora no começo
   soObjetivas: false,    // só questões de marcar (múltipla escolha e V/F): sem dissertativas
+  som: false,            // prova com som: o aluno faz no tablet, ouvindo as questões (só esta vai por link)
   vozVel: 0.9,           // velocidade da voz na tela do aluno (link): 0.7 devagar · 0.9 normal · 1.05 mais rápida
   questoes: null,        // null = todas; ou lista de ids escolhidos
   orientacoes: [],       // orientações para quem aplica (folha à parte)
