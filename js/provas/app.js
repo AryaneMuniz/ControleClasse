@@ -413,7 +413,7 @@ async function responderPedido(ped, st, botao) {
   {
     const nome = ped.prova.nome || ped.prova.titulo || "Prova";
     const texto = `Prova "${nome}": ${st === "aprovada" ? "APROVADA" : "precisa de alterações"}.${c ? `\n\n${c}` : ""}`
-      + `\n\nPara registrar no app: copie o link abaixo, abra o Controle de Classe e, na prova, toque em "Colar a resposta da direção".\n\nLink:`;
+      + `\n\nPara registrar no app: toque no link abaixo e, na página que abrir, toque em "Copiar resposta para o app". Depois abra o Controle de Classe e, na prova, toque em "Colar a resposta da direção".\n\nLink:`;
     const envio = ped.email ? enviarEmail(ped.email, `Prova ${st === "aprovada" ? "aprovada" : "com alterações"}: ${nome}`, texto, link)
       : compartilhar(`Resposta da direção: ${nome}`, texto, link);
     if (!(await envio)) return;
@@ -448,14 +448,13 @@ function telaRespostaFora(dev, cod) {
     <h1>Resposta da direção</h1>
     <p class="selo-aprov selo-${dev.st === "aprovada" ? "aprovada" : "alterar"}">${dev.st === "aprovada" ? "Aprovada" : "Pediu alterações"}</p>
     ${dev.c ? `<p class="comentario">${esc(dev.c)}</p>` : ""}
-    <p>A prova não está aqui: este link abriu fora do app onde você fez a prova (no iPhone, ele abre no Safari ou no app do e-mail).</p>
-    <p><b>Para registrar na prova:</b></p>
+    <div class="linha-bts"><button class="botao grande" data-acao="copiar-link-fora">${icone("copia")} Copiar resposta para o app</button></div>
     <ol>
-      <li>Toque em <b>Copiar o link</b>.</li>
+      <li>Toque em <b>Copiar resposta para o app</b>.</li>
       <li>Abra o Controle de Classe pelo ícone da Tela de Início.</li>
-      <li>Em Provas, na prova, toque em <b>Colar a resposta da direção</b>.</li>
+      <li>Na prova, toque em <b>Colar a resposta da direção</b>.</li>
     </ol>
-    <div class="linha-bts"><button class="botao" data-acao="copiar-link-fora">${icone("copia")} Copiar o link</button></div>
+    <p class="dica">Esta página abriu fora do app onde a prova está (no iPhone, o link do e-mail abre no Safari ou no próprio app de e-mail). Por isso a resposta precisa ser levada para lá.</p>
   </section>`;
 }
 
@@ -599,7 +598,7 @@ document.addEventListener("click", async (e) => {
       return receberDevolutiva(cod);
     }
     case "copiar-link-fora": {
-      try { await navigator.clipboard.writeText(linkFora); avisar("Link copiado. Agora abra o app pela Tela de Início."); }
+      try { await navigator.clipboard.writeText(linkFora); avisar("Copiado! Agora abra o app pela Tela de Início e toque em Colar."); }
       catch { avisar("Não consegui copiar. Toque e segure o link no e-mail e escolha Copiar."); }
       return;
     }
