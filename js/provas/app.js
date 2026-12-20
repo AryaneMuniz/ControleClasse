@@ -33,7 +33,7 @@ let colarAberto = "";       // prova com a caixa "cole o link da direção" aber
 let tempo = null;
 function guardar(ja = false) {
   clearTimeout(tempo);
-  const f = async () => { if (!(await salvar(E))) avisar("Não consegui salvar neste aparelho. Salve uma cópia em Ajustes."); };
+  const f = async () => { if (!(await salvar(E))) avisar("Não foi possível salvar neste aparelho. Faça uma cópia em Ajustes."); };
   if (ja) f(); else tempo = setTimeout(f, 400);
 }
 
@@ -202,13 +202,13 @@ function crescer(t) { t.style.height = "auto"; t.style.height = t.scrollHeight +
 
 // ---------- abrir Word ----------
 async function abrirWord(arq) {
-  if (/\.pdf$/i.test(arq.name)) { avisar("PDF: abra o arquivo no Word (Arquivo > Abrir), salve como .docx e traga aqui. O Word converte o PDF."); return; }
-  if (!/\.docx$/i.test(arq.name)) { avisar("Escolha um arquivo .docx (Word). Se for .doc antigo, abra no Word e salve como .docx."); return; }
+  if (/\.pdf$/i.test(arq.name)) { avisar("Arquivo PDF: abra no Word (Arquivo > Abrir), salve como .docx e abra o novo arquivo aqui."); return; }
+  if (!/\.docx$/i.test(arq.name)) { avisar("Selecione um arquivo .docx (Word). Arquivos .doc antigos precisam ser salvos como .docx no Word."); return; }
   avisar("Lendo a prova...");
   try {
     const { blocos } = await lerDocx(new Uint8Array(await arq.arrayBuffer()));
     const lida = separarQuestoes(blocos);
-    if (!lida.questoes.length) avisar("Não achei questões numeradas (1., 2)...). Você pode montar na mão.");
+    if (!lida.questoes.length) avisar("Nenhuma questão numerada (1., 2)...) encontrada. Monte as questões manualmente.");
     for (const q of lida.questoes) {
       q.imagens = await Promise.all(q.imagens.map(encolherImagem));
       q.itens ||= [];
@@ -220,10 +220,10 @@ async function abrirWord(arq) {
     E.provas.push(p);
     guardar(true);
     location.hash = `#prova-editar/${p.id}`;
-    avisar(`${p.questoes.length} questões encontradas. Confira e ajuste o que precisar.`);
+    avisar(`${p.questoes.length} questões encontradas. Confira antes de adaptar.`);
   } catch (e) {
     console.error(e);
-    avisar("Não consegui ler esse Word. Ele abre normalmente no computador?");
+    avisar("Não foi possível ler o arquivo. Verifique se ele abre normalmente no Word.");
   }
 }
 
@@ -296,7 +296,7 @@ function guardarPronto(chave, dados, botao) {
   pronto = { chave, dados, ate: Date.now() + 5 * 60e3 };
   botao.classList.add("pronto-tocar");
   botao.lastChild.textContent = " Pronto! Toque para enviar";
-  avisar("Pronto! Toque de novo para enviar.");
+  avisar("Pronto. Toque novamente para enviar.");
 }
 
 async function montarLinkAluno(p, ad, treino) {
@@ -327,7 +327,7 @@ async function montarLinkAluno(p, ad, treino) {
 async function enviarLink(p, ad, botao, treino = false) {
   if (!COM_LINK || !sessaoDe(ad).aj.som) { avisar("Só a prova com som vai por link. Marque \"Prova com som\" nas adaptações."); return; }
   if (!E.senha) {
-    avisar("Antes, crie a senha da professora (4 a 6 números): é ela que destrava a prova no tablet do aluno.");
+    avisar("Crie primeiro a senha da professora (4 a 6 números). Ela destrava a prova no tablet do aluno.");
     navegar("#provas-ajustes"); setTimeout(() => document.querySelector('[data-e="senha"]')?.focus(), 300); return;
   }
   const s = sessaoDe(ad);
@@ -336,13 +336,13 @@ async function enviarLink(p, ad, botao, treino = false) {
   if (!d) {
     botao.disabled = true;
     try { d = await montarLinkAluno(p, ad, treino); }
-    catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    catch (e) { console.error(e); avisar("Não foi possível gerar o link neste navegador."); }
     finally { botao.disabled = false; }
     if (!d) return;
     if (toqueVenceu()) return guardarPronto(chave, d, botao);
   }
   // daqui até abrir o compartilhar não tem espera nenhuma (o toque ainda vale)
-  const copiar = () => navigator.clipboard.writeText(d.link).then(() => avisar("Link copiado. Cole no WhatsApp para mandar."), () => avisar("Não consegui copiar o link."));
+  const copiar = () => navigator.clipboard.writeText(d.link).then(() => avisar("Link copiado. Cole no WhatsApp para enviar."), () => avisar("Não foi possível copiar o link."));
   const registrar = () => { if (d.envio && !E.envios.some((x) => x.id === d.envio.id)) { E.envios.push(d.envio); guardar(true); } };
   if (navigator.share) {
     navigator.share({ title: d.titulo, text: `${d.titulo}. Abra no tablet do aluno:`, url: d.link })
@@ -376,7 +376,7 @@ function navegar(alvo) { if (location.hash === alvo) desenhar(); else location.h
 // Devolve uma promessa: false se a pessoa cancelou.
 function compartilhar(titulo, texto, link) {
   const copiar = () => navigator.clipboard.writeText(`${texto}\n${link}`)
-    .then(() => { avisar("Link copiado. Cole no WhatsApp para mandar."); return true; },
+    .then(() => { avisar("Link copiado. Cole no WhatsApp para enviar."); return true; },
       () => { open(`https://wa.me/?text=${encodeURIComponent(`${texto}\n${link}`)}`, "_blank"); return true; });
   if (navigator.share) return navigator.share({ title: titulo, text: texto, url: link }).then(() => true, (e) => (e?.name === "AbortError" ? false : copiar()));
   return copiar();
@@ -422,7 +422,7 @@ async function pedirAprovacao(p, botao, porEmail = false) {
   if (!d) {
     botao.disabled = true;
     try { d = await montarPedido(p); }
-    catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    catch (e) { console.error(e); avisar("Não foi possível gerar o link neste navegador."); }
     finally { botao.disabled = false; }
     if (!d) return;
     if (toqueVenceu()) return guardarPronto(chave, d, botao);
@@ -457,7 +457,7 @@ async function receberPedido(cod) {
 
 async function responderPedido(ped, st, botao) {
   const c = (document.getElementById("comentarioDirecao")?.value || "").trim();
-  if (st === "alterar" && !c) { avisar("Escreva o que precisa mudar."); document.getElementById("comentarioDirecao")?.focus(); return; }
+  if (st === "alterar" && !c) { avisar("Descreva as alterações necessárias."); document.getElementById("comentarioDirecao")?.focus(); return; }
   const chave = `dev|${ped.id}|${st}|${c}`;
   let d = pegarPronto(chave);
   if (!d) {
@@ -465,7 +465,7 @@ async function responderPedido(ped, st, botao) {
     try {
       const dev = { v: 1, t: "dev", id: ped.id, pid: ped.pid, ver: ped.ver, st, c, quando: Date.now() };
       d = { dev, link: `${endereco()}#d=${await codificar(dev)}` };
-    } catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    } catch (e) { console.error(e); avisar("Não foi possível gerar o link neste navegador."); }
     finally { botao.disabled = false; }
     if (!d) return;
     if (toqueVenceu()) return guardarPronto(chave, d, botao);
@@ -579,7 +579,7 @@ document.addEventListener("click", async (e) => {
       const alvo = E.provas.find((x) => x.id === b.dataset.id);
       if (!alvo) return;
       const nAd = adaptadasDe(alvo).filter((a) => !a.nova).length;
-      if (!(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}"${nAd ? ` e ${nAd === 1 ? "a adaptação dela" : `as ${nAd} adaptações dela`}` : ""}? Não dá para desfazer.`, "Apagar"))) return;
+      if (!(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}"${nAd ? ` e ${nAd === 1 ? "a adaptação dela" : `as ${nAd} adaptações dela`}` : ""}? Esta ação não pode ser desfeita.`, "Apagar"))) return;
       E.provas = E.provas.filter((x) => x !== alvo); guardar(true);
       return rota().tela === "inicio" ? desenhar() : navegar("#provas");
     }
@@ -592,12 +592,12 @@ document.addEventListener("click", async (e) => {
       [p.questoes[i], p.questoes[j]] = [p.questoes[j], p.questoes[i]]; guardar(); return redesenhar();
     }
     case "q-apagar":
-      if (!(await confirmar("Tirar esta questão da prova?", "Tirar"))) return;
+      if (!(await confirmar("Remover esta questão da prova?", "Tirar"))) return;
       p.questoes = p.questoes.filter((x) => x !== q); guardar(); return redesenhar();
     case "destacar": {
       const t = qEl.querySelector("textarea[data-qc=enunciado]");
       const [a, z] = [t.selectionStart, t.selectionEnd];
-      if (a === z) { avisar("Selecione as palavras primeiro."); return; }
+      if (a === z) { avisar("Selecione as palavras."); return; }
       const sel = t.value.slice(a, z);
       const tirar = /^\*\*[\s\S]+\*\*$/.test(sel);
       t.value = t.value.slice(0, a) + (tirar ? sel.slice(2, -2) : `**${sel.trim()}**`) + t.value.slice(z);
@@ -614,13 +614,13 @@ document.addEventListener("click", async (e) => {
     case "trazer-fechar": trazerAberto = ""; return redesenhar();
     case "trazer-ok": {
       const marcadas = [...document.querySelectorAll("[data-trazer]:checked")].map((x) => x.dataset.trazer.split(":"));
-      if (!marcadas.length) { avisar("Marque as questões que quer trazer."); return; }
+      if (!marcadas.length) { avisar("Marque as questões a copiar."); return; }
       for (const [pid, qid] of marcadas) {
         const orig = E.provas.find((x) => x.id === pid)?.questoes.find((x) => x.id === qid);
         if (orig) p.questoes.push({ ...structuredClone(orig), id: novoId() });
       }
       trazerAberto = ""; guardar(true);
-      avisar(`${marcadas.length} quest${marcadas.length > 1 ? "ões trazidas" : "ão trazida"} para o fim da prova.`);
+      avisar(`${marcadas.length} quest${marcadas.length > 1 ? "ões copiadas" : "ão copiada"} para o fim da prova.`);
       return redesenhar();
     }
     case "img-apagar":
@@ -639,7 +639,7 @@ document.addEventListener("click", async (e) => {
       if (!pAd) return;
       const base = b.dataset.copiar && ad;
       const nova = novaAdaptacao(pAd, base);
-      if (base) avisar("Cópia criada. Escolha o aluno e mude o que precisar.");
+      if (base) avisar("Cópia criada. Escolha o aluno e ajuste as adaptações.");
       location.hash = `#prova-adaptar/${pAd.id}/${nova.id}`;
       return;
     }
@@ -647,7 +647,7 @@ document.addEventListener("click", async (e) => {
     case "adapt-salvar": {
       if (!ad) return;
       const s = sessaoDe(ad);
-      if (s.outro && !s.quem.trim()) { avisar("Escreva o nome ou apelido do aluno (ou escolha Nenhum)."); document.getElementById("quemOutro")?.focus(); return; }
+      if (s.outro && !s.quem.trim()) { avisar("Informe o nome ou apelido do aluno (ou escolha Nenhum)."); document.getElementById("quemOutro")?.focus(); return; }
       // Guarda também no perfil do aluno: na próxima prova as adaptações já vêm marcadas.
       const { questoes, ...ajPerfil } = s.aj;
       let al = E.alunos.find((a) => a.id === s.alunoId) || (s.classeId && E.alunos.find((a) => a.classeId === s.classeId));
@@ -657,13 +657,13 @@ document.addEventListener("click", async (e) => {
       }
       if (al) { al.aj = structuredClone(ajPerfil); s.alunoId = al.id; s.classeId = ""; s.quem = ""; s.outro = false; }
       guardarAd(ad, s); guardar(true);
-      avisar(`Adaptação salva${rotuloAd(ad) ? ` (${rotuloAd(ad)})` : ""}. Está na lista, embaixo da prova.`);
+      avisar(`Adaptação salva${rotuloAd(ad) ? ` (${rotuloAd(ad)})` : ""}. Disponível na lista, abaixo da prova.`);
       return navegar("#provas");
     }
     case "adapt-apagar": {
       if (!ad) return;
       const r = rotuloAd(ad);
-      if (!(await confirmar(`Apagar a adaptação${r ? ` de ${r}` : ""}? A prova original continua.`, "Apagar"))) return;
+      if (!(await confirmar(`Apagar a adaptação${r ? ` de ${r}` : ""}? A prova original será mantida.`, "Apagar"))) return;
       pAd.adaptadas = pAd.adaptadas.filter((a) => a !== ad); delete sessao[ad.id]; guardar(true);
       return rota().tela === "adaptar" ? navegar("#provas") : desenhar();
     }
@@ -698,7 +698,7 @@ document.addEventListener("click", async (e) => {
     }
     case "pedido-apagar": {
       const ped = E.aprovacoes.find((x) => x.id === b.dataset.id);
-      if (!ped || !(await confirmar("Tirar este pedido do seu painel?", "Tirar"))) return;
+      if (!ped || !(await confirmar("Remover este pedido do painel?", "Tirar"))) return;
       E.aprovacoes = E.aprovacoes.filter((x) => x !== ped); guardar(true);
       location.hash = "#provas-aprovacoes"; return desenhar();
     }
@@ -709,8 +709,8 @@ document.addEventListener("click", async (e) => {
       return receberDevolutiva(cod);
     }
     case "copiar-link-fora": {
-      try { await navigator.clipboard.writeText(linkFora); avisar("Copiado! Agora abra o app pela Tela de Início e toque em Colar."); }
-      catch { avisar("Não consegui copiar. Toque e segure o link no e-mail e escolha Copiar."); }
+      try { await navigator.clipboard.writeText(linkFora); avisar("Copiado. Abra o app pela tela de início e toque em Colar."); }
+      catch { avisar("Não foi possível copiar. Toque e segure o link no e-mail e escolha Copiar."); }
       return;
     }
     case "resp-colar": {
@@ -728,7 +728,7 @@ document.addEventListener("click", async (e) => {
     }
     case "resultado-apagar": {
       const res = E.resultados.find((x) => x.id === b.dataset.id);
-      if (!res || !(await confirmar("Apagar esta resposta deste aparelho?", "Apagar"))) return;
+      if (!res || !(await confirmar("Apagar esta resposta?", "Apagar"))) return;
       E.resultados = E.resultados.filter((x) => x !== res); guardar(true);
       if (rota().tela === "resultado") { location.hash = "#provas-respostas"; return; }
       return desenhar();
@@ -737,7 +737,7 @@ document.addEventListener("click", async (e) => {
       const da = document.getElementById("alunoTurma")?.value || "";
       const doTurma = da && ctx.turma()?.alunos.find((a) => a.id === da);
       const ap = doTurma ? doTurma.nome.trim().split(/\s+/)[0] : document.getElementById("apelidoNovo").value.trim();
-      if (!ap) { avisar("Escolha o aluno da turma ou escreva um apelido."); return; }
+      if (!ap) { avisar("Escolha um aluno da turma ou informe um apelido."); return; }
       const s = sessaoDe(ad);
       const { questoes, ...aj } = s.aj;
       const velho = doTurma && E.alunos.find((a) => a.classeId === doTurma.id);
@@ -765,7 +765,7 @@ document.addEventListener("click", async (e) => {
       if (r !== "cancelado") avisar("Cópia salva."); return;
     }
     case "apagar-tudo":
-      if (!(await confirmar("Apagar as provas, as adaptações, as respostas e o cabeçalho deste aparelho? A Chamada não muda. Não dá para desfazer (a não ser que você tenha uma cópia).", "Apagar as provas"))) return;
+      if (!(await confirmar("Apagar as provas, as adaptações, as respostas e o cabeçalho deste aparelho? A Chamada não será alterada. Esta ação não pode ser desfeita sem uma cópia de segurança.", "Apagar as provas"))) return;
       E = vazio(); guardar(true); location.hash = "#provas"; return desenhar();
   }
 });
@@ -813,12 +813,12 @@ document.addEventListener("change", async (e) => {
   if (t.dataset.acao === "logo" && t.files[0]) {
     const f = t.files[0];
     E.logo = await encolherImagem({ tipo: f.type || "image/png", dados: new Uint8Array(await f.arrayBuffer()) });
-    guardar(true); avisar("Logo pronta. Ela entra no cabeçalho das provas."); return desenhar();
+    guardar(true); avisar("Logo salva. Ela aparece no cabeçalho das provas."); return desenhar();
   }
   if (t.dataset.acao === "copia-abrir" && t.files[0]) {
     try {
       const novo = normalizar(JSON.parse(await t.files[0].text()));
-      if (!(await confirmar(`Trocar o que está neste aparelho pela cópia (${novo.provas.length} provas, ${novo.alunos.length} perfis)?`, "Trocar"))) return;
+      if (!(await confirmar(`Substituir os dados deste aparelho pela cópia (${novo.provas.length} provas, ${novo.alunos.length} perfis)?`, "Trocar"))) return;
       E = novo; guardar(true); avisar("Cópia aberta."); location.hash = "#provas"; desenhar();
     } catch (err) { avisar(err.message || "Esse arquivo não é uma cópia do app."); }
     t.value = ""; return;

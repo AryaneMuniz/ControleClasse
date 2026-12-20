@@ -2,7 +2,7 @@
 // mesmo sem internet (escola com Wi-Fi ruim). Não mexe nos dados (esses ficam no localStorage).
 // "Rede primeiro": com internet pega a versão nova do GitHub Pages; sem internet, usa a cópia.
 
-const CACHE = "controle-classe-v39"; // mudou a lista de arquivos? suba o número
+const CACHE = "controle-classe-v40"; // mudou a lista de arquivos? suba o número
 
 const ARQUIVOS = [
   "./",

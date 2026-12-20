@@ -40,7 +40,7 @@ const telaAtual = () => {
 };
 
 function guardar() {
-  if (!salvar(E)) avisar("Não consegui salvar neste aparelho. Baixe uma cópia de segurança.");
+  if (!salvar(E)) avisar("Não foi possível salvar neste aparelho. Baixe uma cópia de segurança.");
 }
 
 // ---------- Desenhar ----------
@@ -141,7 +141,7 @@ async function copiar(texto) {
     document.execCommand("copy");
     ta.remove();
   }
-  avisar("Copiado! Agora é só colar na conversa com a família.");
+  avisar("Mensagem copiada.");
 }
 
 // ---------- Registro de um aluno na chamada do dia ----------
@@ -190,7 +190,7 @@ const acoes = {
     if (teveChamada(c) && !soAutomatica(c)) return;
     c.semAula = true; c.r = {}; delete c.iniciada;
     guardar(); desenhar();
-    avisar(d === hojeISO() ? "Marcado: hoje não teve chamada." : "Marcado: neste dia não teve chamada.");
+    avisar("Dia marcado sem chamada.");
   },
   desfazerSemChamada(b) { delete chamadaDe(E, turma().id, b.dataset.dia || dia).semAula; guardar(); desenhar(); },
   fdsMesmoAssim() { fdsOk.add(dia); desenhar(); },
@@ -201,7 +201,7 @@ const acoes = {
   async excluirChamada(b) {
     const d = b.dataset.dia;
     const [, m, dd] = d.split("-");
-    if (!(await confirmar(`Excluir a chamada de ${dd}/${m}? Somem a presença, as observações e as mensagens desse dia. Não dá para desfazer.`, "Excluir"))) return;
+    if (!(await confirmar(`Excluir a chamada de ${dd}/${m}? Presenças, observações e mensagens do dia serão excluídas. Esta ação não pode ser desfeita.`, "Excluir"))) return;
     delete E.chamadas[turma().id]?.[d];
     abertosHist.delete(d);
     guardar(); desenhar(); avisar("Chamada excluída.");
@@ -210,20 +210,20 @@ const acoes = {
   baixarDiarioDia(b) {
     const r = diarioDia({ E, turmaId: turma().id, dia: b.dataset.dia, escola: Provas.dadosParaCopia()?.escola || "", ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
     baixarArquivo(r.nome, r.html, "text/html");
-    avisar("Diário baixado. Abra o arquivo para ver, imprimir ou salvar em PDF.");
+    avisar("Diário baixado.");
   },
   baixarDiarioMes(b) {
     const r = diarioMes({ E, turmaId: turma().id, mes: b.dataset.mes, escola: Provas.dadosParaCopia()?.escola || "", ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
     baixarArquivo(r.nome, r.html, "text/html");
-    avisar("Diário do mês baixado. Abra o arquivo para ver, imprimir ou salvar em PDF.");
+    avisar("Diário do mês baixado.");
   },
   async apagarMsgsDia(b) {
     const d = b.dataset.dia;
     const [, m, dd] = d.split("-");
-    if (!(await confirmar(`Apagar as mensagens de ${dd}/${m} que ficaram sem mandar? A chamada desse dia continua guardada.`, "Apagar"))) return;
+    if (!(await confirmar(`Apagar as mensagens não enviadas de ${dd}/${m}? A chamada do dia será mantida.`, "Apagar"))) return;
     chamadaDe(E, turma().id, d).mApagadas = true;
     abertosDias.delete(d);
-    guardar(); desenhar(); avisar("Mensagens desse dia apagadas.");
+    guardar(); desenhar(); avisar("Mensagens do dia apagadas.");
   },
   copiar(b) { copiar(document.getElementById(b.dataset.alvo).value); },
   compartilhar(b) {
@@ -247,7 +247,7 @@ const acoes = {
   },
   async tirar(b) {
     const a = turma().alunos.find((x) => x.id === b.dataset.id);
-    if (!(await confirmar(`Tirar ${a.nome} da turma? As chamadas antigas continuam guardadas e dá para trazer de volta.`, "Tirar da turma"))) return;
+    if (!(await confirmar(`Remover ${a.nome} da turma? As chamadas anteriores serão mantidas, e o aluno poderá voltar à turma.`, "Remover"))) return;
     a.ativo = false;
     guardar(); desenhar();
   },
@@ -287,7 +287,7 @@ const acoes = {
   },
   async excluirTurma() {
     const t = turma();
-    if (!(await confirmar(`Excluir a turma ${t.nome} e todas as chamadas dela? Isso não tem volta.`, "Excluir turma"))) return;
+    if (!(await confirmar(`Excluir a turma ${t.nome} e todas as chamadas? Esta ação não pode ser desfeita.`, "Excluir turma"))) return;
     E.turmas = E.turmas.filter((x) => x.id !== t.id);
     delete E.chamadas[t.id];
     E.turmaAtual = E.turmas[0]?.id ?? null;
@@ -301,24 +301,24 @@ const acoes = {
   baixarRelatorio(b) {
     const alcance = b.dataset.alcance || rel.alcance;
     const alunoId = b.dataset.id || rel.aluno;
-    if (alcance === "aluno" && !alunoId) { avisar("Escolha o aluno primeiro."); document.getElementById("relAluno")?.focus(); return; }
+    if (alcance === "aluno" && !alunoId) { avisar("Selecione um aluno."); document.getElementById("relAluno")?.focus(); return; }
     const r = relatorio({ E, alcance, turmaId: turma().id, alunoId, p: per(), ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
     baixarArquivo(r.nome, r.html, "text/html");
-    avisar("Relatório baixado. Abra o arquivo para ver ou imprimir.");
+    avisar("Relatório baixado.");
   },
   textosOriginais(b) {
     E.aj[b.dataset.qual] = structuredClone(padroesAjustes()[b.dataset.qual]);
     guardar(); desenhar();
-    avisar("Textos originais de volta.");
+    avisar("Textos originais restaurados.");
   },
   async apagarTudo() {
-    if (!(await confirmar("Apagar TODOS os dados deste aparelho (turmas, alunos, chamadas, ajustes e as provas)? Não tem volta. Se quiser guardar, baixe a cópia antes.", "Apagar tudo"))) return;
+    if (!(await confirmar("Apagar todos os dados deste aparelho (turmas, alunos, chamadas, ajustes e provas)? Esta ação não pode ser desfeita. Baixe uma cópia de segurança antes, se necessário.", "Apagar tudo"))) return;
     E = vazio();
     guardar(); aplicarAparencia();
     await Provas.apagarProvas();
     location.hash = "";
     desenhar();
-    avisar("Tudo apagado.");
+    avisar("Dados apagados.");
   },
   async baixar() {
     const r = await salvarCopia(`controle-de-classe-${hojeISO()}.json`, JSON.stringify({ ...E, provas: Provas.dadosParaCopia() }, null, 1));
@@ -326,7 +326,7 @@ const acoes = {
     E.aj.ultimoBackup = hojeISO();
     guardar();
     desenhar();
-    avisar(r === "compartilhado" ? "Cópia salva." : "Cópia baixada. Guarde no Drive ou mande para você mesma.");
+    avisar(r === "compartilhado" ? "Cópia salva." : "Cópia baixada. Guarde no Drive ou no e-mail.");
   },
 };
 
@@ -417,7 +417,7 @@ app.addEventListener("input", (e) => {
   if (e.target.id === "cfgAlunos") {                // mostra quantos alunos o app entendeu
     const n = linhas(e.target.value);
     const el = document.getElementById("cfgContagem");
-    if (el) el.textContent = n.length ? `${n.length} ${n.length === 1 ? "aluno" : "alunos"}: ${n.slice(0, 3).join(", ")}${n.length > 3 ? "..." : ""}` : "Um em cada linha, ou separados por vírgula.";
+    if (el) el.textContent = n.length ? `${n.length} ${n.length === 1 ? "aluno" : "alunos"}: ${n.slice(0, 3).join(", ")}${n.length > 3 ? "..." : ""}` : "Um nome por linha ou separados por vírgula.";
     return;
   }
   if (!naChamada()) return;
@@ -480,7 +480,7 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
     const lido = JSON.parse(await arq.text());
     // Cópia só das provas (do app antigo "Prova Adaptada"): restaura só a parte Provas.
     if (lido && !Array.isArray(lido.turmas) && Array.isArray(lido.provas)) {
-      if (!(await confirmar(`Trocar as provas deste aparelho pelas da cópia (${lido.provas.length} prova(s))? A Chamada não muda.`, "Restaurar"))) return;
+      if (!(await confirmar(`Substituir as provas deste aparelho pelas da cópia (${lido.provas.length} prova(s))? A Chamada não será alterada.`, "Restaurar"))) return;
       await Provas.restaurarCopia(lido); avisar("Provas restauradas."); location.hash = "#provas"; return;
     }
     const provasDaCopia = lido?.provas && !Array.isArray(lido.provas) ? lido.provas : null;
@@ -488,7 +488,7 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
     const novo = normalizar(lido);
     const n = novo.turmas.reduce((s, t) => s + t.alunos.length, 0);
     const msg = E.turmas.length
-      ? `Trocar os dados deste aparelho pela cópia de segurança (${novo.turmas.length} turma(s), ${n} alunos)? O que está aqui agora será substituído.`
+      ? `Substituir os dados deste aparelho pela cópia de segurança (${novo.turmas.length} turma(s), ${n} alunos)? Os dados atuais serão substituídos.`
       : `Restaurar ${novo.turmas.length} turma(s) com ${n} alunos?`;
     if (!(await confirmar(msg, "Restaurar"))) return;
     E = novo;
@@ -498,7 +498,7 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
     desenhar();
     avisar("Cópia de segurança restaurada.");
   } catch (err) {
-    avisar(err.message.startsWith("Esse") ? err.message : "Não consegui ler esse arquivo.");
+    avisar(err.message.startsWith("Esse") ? err.message : "Não foi possível ler o arquivo.");
   }
 });
 

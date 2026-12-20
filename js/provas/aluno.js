@@ -477,7 +477,7 @@ async function gravar(q, chave) {
     S.gravando = { q: q.id, chave, rec };
     desenhar();
   } catch {
-    alert("Não consegui usar o microfone. Confira se o navegador tem permissão.");
+    alert("Não foi possível usar o microfone. Verifique a permissão do navegador.");
   }
 }
 

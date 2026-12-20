@@ -27,7 +27,7 @@ function avisoCopia(E, hoje) {
   const temAlgo = E.turmas.some((t) => Object.values(E.chamadas[t.id] || {}).some((c) => teveChamada(c)));
   const n = Number(E.aj.lembrarBackup);
   if (!temAlgo || !n || (E.aj.ultimoBackup && diasDesde(E.aj.ultimoBackup, hoje) < n)) return "";
-  return `<section class="folha aviso-copia"><p><b>Faça uma cópia de segurança.</b> ${E.aj.ultimoBackup ? `A última foi em ${dataBR(E.aj.ultimoBackup)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
+  return `<section class="folha aviso-copia"><p><b>Cópia de segurança.</b> ${E.aj.ultimoBackup ? `Última: ${dataBR(E.aj.ultimoBackup)}.` : "Nenhuma cópia feita."} Os dados ficam salvos apenas neste aparelho.</p>
     <button class="botao" data-acao="baixar">${icone("baixar")} Salvar cópia agora</button></section>`;
 }
 
@@ -37,15 +37,15 @@ const ativos = (t) => t.alunos.filter((a) => a.ativo !== false).sort(porNome);
 export function telaConfig(E) {
   return `
   <section class="folha intro">
-    <h1>Vamos montar a sua turma</h1>
-    <p>Leva um minuto. Depois dá para mudar tudo na aba Turma.</p>
+    <h1>Nova turma</h1>
+    <p>Tudo pode ser alterado depois, na aba Turma.</p>
     <label for="cfgProfessora">Como você assina as mensagens</label>
     <input id="cfgProfessora" autocomplete="off" placeholder="Ex.: Professora Ana" value="${esc(E.professora)}">
     <label for="cfgTurma">Nome da turma</label>
     <input id="cfgTurma" autocomplete="off" placeholder="Ex.: 4º ano A">
     <label for="cfgAlunos">Nomes dos alunos</label>
     <textarea id="cfgAlunos" rows="8" placeholder="Ana Clara Souza&#10;Bernardo Lima&#10;Davi Oliveira"></textarea>
-    <p class="dica" id="cfgContagem" aria-live="polite">Um em cada linha, ou separados por vírgula. Dá para colar a lista inteira de uma vez (da planilha ou do diário).</p>
+    <p class="dica" id="cfgContagem" aria-live="polite">Um nome por linha ou separados por vírgula. Também é possível colar a lista da planilha ou do diário.</p>
     <button class="botao grande" data-acao="comecar">Pronto, começar</button>
     <p class="dica centro">Já usou em outro aparelho?
       <label class="link" for="arquivoBackup">Restaurar cópia de segurança</label></p>
@@ -86,7 +86,7 @@ function calendario(E, t, dia, hoje, mes) {
         <button class="icone-cal" data-acao="calMes" data-n="1" aria-label="Próximo mês"${mes >= hoje.slice(0, 7) ? " disabled" : ""}>${icone("dir")}</button>
       </div>
       <div class="cal-grade">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<span class="cal-sem">${x}</span>`).join("")}${casas.join("")}</div>
-      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Os dias em azul têm chamada; os apagados são fim de semana ou dia sem chamada. Toque em um dia para abrir.</p>
+      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Azul: dia com chamada. Apagado: fim de semana ou dia sem chamada. Toque em um dia para abrir.</p>
     </div>`;
 }
 
@@ -115,8 +115,8 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
     <p class="dica">Este dia não entra nas estatísticas nem nas mensagens.</p>
     <button class="botao claro" data-acao="desfazerSemChamada">${icone("refazer")} Desfazer (teve chamada)</button></div></section>`;
   if (!teveChamada(c) && fimDeSemana(dia) && !fdsOk) return `<section class="folha">${topo}<div class="sem-chamada">
-    <h2>${maiuscula(diaSemana(dia))}: não tem chamada</h2>
-    <p class="dica">Fim de semana fica sem chamada automaticamente.</p>
+    <h2>${maiuscula(diaSemana(dia))}: sem chamada</h2>
+    <p class="dica">Fins de semana não têm chamada.</p>
     <button class="botao claro" data-acao="fdsMesmoAssim">Fazer chamada mesmo assim</button></div></section>`;
 
   const regs = efetivos(E, c.r);
@@ -150,7 +150,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
       ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">Não teve chamada</button>`}
     </div>
-    ${rs.presentes ? "" : `<p class="dica">Marque <b>Presente</b> em quem veio. Depois de marcar, aparece embaixo do nome o espaço para a observação.</p>`}
+    ${rs.presentes ? "" : `<p class="dica">Marque <b>Presente</b> nos alunos que vieram. O campo de observação aparece abaixo do nome.</p>`}
     ${lista.length >= 6 ? `<div class="busca">
       <label for="busca" class="oculto">Procurar aluno</label>
       <input id="busca" type="search" placeholder="Procurar aluno pelo nome" autocomplete="off" value="${esc(busca)}">
@@ -172,7 +172,7 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
   const nome = (id) => t.alunos.find((a) => a.id === id);
   const umDia = (d) => {
     const c = dias[d];
-    if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Não teve chamada</span></span>
+    if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Sem chamada</span></span>
       <button class="chip" data-acao="excluirChamada" data-dia="${d}" aria-label="Tirar este dia do histórico">${icone("lixo")}</button></li>`;
     const regs = efetivos(E, c.r);
     // quem estava na turma naquele dia: os ativos e quem tem registro (mesmo que tenha saído depois)
@@ -190,7 +190,7 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
         <ol class="hist-alunos">${alunos.map((a) => { const s = situacao(regs[a.id]); return `<li class="${s.tipo}">
           <a href="#aluno-${a.id}">${esc(a.nome)}</a>
           <span class="hist-sit">${s.tipo === "falta" ? "Faltou" : s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "Presente"}</span></li>`; }).join("")}</ol>
-        <p class="dica">${c.mApagadas ? "Mensagens deste dia apagadas." : envios.length ? `Mensagens: ${mandadas} de ${envios.length} mandadas.` : "Sem mensagens para mandar."}</p>
+        <p class="dica">${c.mApagadas ? "Mensagens deste dia apagadas." : envios.length ? `Mensagens: ${mandadas} de ${envios.length} enviadas.` : "Sem mensagens para enviar."}</p>
         <div class="acoes"><button class="botao" data-acao="baixarDiarioDia" data-dia="${d}">${icone("baixar")} Baixar o diário do dia</button>
           <button class="botao claro" data-acao="abrirChamada" data-dia="${d}">${icone("editar")} Abrir esta chamada</button>
           ${envios.length > mandadas ? `<button class="botao claro" data-acao="abrirMensagens" data-dia="${d}">${icone("copiar")} Ver as mensagens</button>` : ""}
@@ -202,7 +202,7 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
   <section class="folha historico">
     <div class="topo-hist"><a class="chip" href="#chamada">${icone("esq")} Chamada</a></div>
     <h1>Histórico de chamadas</h1>
-    <p class="dica">Turma ${esc(t.nome)}. Toque num dia para ver quem faltou e as observações. Tudo fica guardado neste aparelho.</p>
+    <p class="dica">Turma ${esc(t.nome)}. Toque em um dia para ver faltas e observações.</p>
     ${!lista.length ? `<p class="vazio">Nenhuma chamada ainda.</p>` : visiveis.map((m) => {
       const [a, n] = m.split("-").map(Number);
       const doMes = lista.filter((d) => d.startsWith(m));
@@ -241,7 +241,7 @@ function cartaoMsg(E, d, hoje, c, { aluno, s }, outro = false) {
         <button class="botao" data-acao="copiar" data-alvo="msg-${k}">${icone("copiar")} Copiar</button>
         <button class="botao claro so-compartilhar" data-acao="compartilhar" data-alvo="msg-${k}">${icone("compartilhar")} Enviar</button>
         ${m.t != null ? `<button class="botao claro" data-acao="refazer" data-id="${aluno.id}">${icone("refazer")} Refazer texto</button>` : ""}
-        <label class="ck fim" for="env-${k}"><input type="checkbox" id="env-${k}" data-env="${aluno.id}"${m.env ? " checked" : ""}><span>Já mandei</span></label>
+        <label class="ck fim" for="env-${k}"><input type="checkbox" id="env-${k}" data-env="${aluno.id}"${m.env ? " checked" : ""}><span>Enviada</span></label>
       </div>
     </article>`;
 }
@@ -253,13 +253,13 @@ function blocoPendentes(E, t, dia, hoje, abertosDias) {
   const lista = ativos(t);
   return `
   <section class="folha pendentes">
-    <h2>Ficaram sem mandar</h2>
-    <p class="dica">Mensagens de outros dias que você ainda não marcou como mandadas. Abra o dia para mandar, ou apague as daquele dia se não for mais mandar.</p>
+    <h2>Não enviadas</h2>
+    <p class="dica">Mensagens de dias anteriores ainda não marcadas como enviadas. Abra o dia para enviar ou apague as que não serão mais enviadas.</p>
     ${dias.map(({ dia: d, pendentes }) => {
       const c = E.chamadas[t.id][d];
       const envios = paraMandar(lista, efetivos(E, c.r), c.faltas).filter((x) => !c.m?.[x.aluno.id]?.env);
       return `<details class="dia-pend" data-dpend="${d}"${abertosDias.has(d) ? " open" : ""}>
-        <summary><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">${pendentes} sem mandar</span></span></summary>
+        <summary><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">${pendentes} não enviada${pendentes === 1 ? "" : "s"}</span></span></summary>
         <div class="msgs">${envios.map((x) => cartaoMsg(E, d, hoje, c, x, true)).join("")}</div>
         <div class="acoes"><button class="botao claro perigo-texto" data-acao="apagarMsgsDia" data-dia="${d}">${icone("lixo")} Apagar as mensagens deste dia</button></div>
       </details>`;
@@ -283,7 +283,7 @@ export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" 
   <section class="folha">
     <div class="titulo-msg">
       <h1>Mensagens de ${dataBR(dia).slice(0, 5)}</h1>
-      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} mandadas. Toque em Enviar (ou Copiar) e mande na conversa com a família, no app que a escola usa.` : "Ninguém com observação nesse dia."}</p>
+      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} enviadas. Use Enviar ou Copiar e cole na conversa com a família.` : "Nenhum aluno com observação neste dia."}</p>
       <label class="ck" for="incluirFaltas"><input type="checkbox" id="incluirFaltas"${c.faltas ? " checked" : ""}><span>Avisar também quem faltou</span></label>
     </div>
     <div class="msgs">${cards}</div>
@@ -306,7 +306,7 @@ export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" 
 function blocoPronta(E, t, mp) {
   const modelos = (E.modelos || []).filter((m) => m.texto.trim());
   if (!modelos.length) return `<section class="folha pronta"><header><h2>Mensagem pronta</h2></header>
-    <p class="dica">Cadastre mensagens que você manda sempre (prova marcada, material, passeio) em <a href="#ajustes">Ajustes</a> e elas aparecem aqui prontas.</p></section>`;
+    <p class="dica">Cadastre mensagens frequentes (prova marcada, material, passeio) em <a href="#ajustes">Ajustes</a> para usá-las aqui.</p></section>`;
   const m = modelos.find((x) => x.id === mp.modelo) || modelos[0];
   const lista = ativos(t);
   const um = lista.find((a) => a.id === mp.para);
@@ -334,7 +334,7 @@ function blocoPronta(E, t, mp) {
         ${lista.length ? `<optgroup label="Um aluno">${lista.map((a) => `<option value="${a.id}"${para === a.id ? " selected" : ""}>${esc(a.nome)}</option>`).join("")}</optgroup>` : ""}
       </select></div>
     </div>
-    ${para === "turma" && /\{(aluno|primeiro)\}/.test(m.texto) ? `<p class="dica">Para a turma toda, o nome do aluno vira "${SEM_NOME}".</p>` : ""}
+    ${para === "turma" && /\{(aluno|primeiro)\}/.test(m.texto) ? `<p class="dica">Na mensagem para a turma, o nome do aluno é trocado por "${SEM_NOME}".</p>` : ""}
     ${corpo}
   </section>`;
 }
@@ -374,7 +374,7 @@ export function telaTurma(E, t) {
       <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
       ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
     </div>
-    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (a engrenagem no topo).</p>
+    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (engrenagem no topo).</p>
   </section>`;
 }
 
@@ -413,12 +413,12 @@ export function telaAjustes(E, abertos = new Set()) {
     <select id="aj-avisoSeguidas" data-aj="avisoSeguidas">${opcoes([[0, "Não avisar"], [2, "2 aulas seguidas sem dever ou faltando"], [3, "3 aulas seguidas sem dever ou faltando"], [4, "4 aulas seguidas sem dever ou faltando"], [5, "5 aulas seguidas sem dever ou faltando"]], a.avisoSeguidas)}</select>
     <label for="aj-inicioLetivo">O ano letivo começa em (para bimestre, semestre e ano)</label>
     <select id="aj-inicioLetivo" data-aj="inicioLetivo">${opcoes(["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"].map((n, i) => [i + 1, n[0].toUpperCase() + n.slice(1)]), a.inicioLetivo)}</select>
-    <p class="dica">Sem a caixinha "Não fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
+    <p class="dica">Com a opção "Não fez o dever" desligada, todo aluno presente conta como "fez o dever", exceto com as observações "Não fez a lição de casa" ou "Caderno incompleto".</p>
   </section>
 
   <section class="folha">
     <h2>Observações do menu</h2>
-    <p class="dica">Aparecem na chamada. As duas primeiras desmarcam "fez o dever" sozinhas e não podem ser apagadas.</p>
+    <p class="dica">Opções exibidas na chamada. As duas primeiras desmarcam "fez o dever" automaticamente e não podem ser excluídas.</p>
     <div class="obs">
       ${E.obs.map((o, i) => OBS_FIXAS.includes(o)
         ? `<div class="aluno"><span class="nome fixa">${esc(o)}</span></div>`
@@ -430,17 +430,17 @@ export function telaAjustes(E, abertos = new Set()) {
 
   <section class="folha">
     <h2>Mensagem para a família</h2>
-    <p class="dica">Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome. Deixe vazio para tirar a parte.</p>
-    <label for="mf-saudacao">Começo</label>
+    <p class="dica">Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome. Deixe em branco para omitir o trecho.</p>
+    <label for="mf-saudacao">Saudação</label>
     <textarea id="mf-saudacao" data-modelo="familia.saudacao" rows="2">${esc(a.familia.saudacao)}</textarea>
-    <label for="mf-fecho">Fim (quando tem observação)</label>
+    <label for="mf-fecho">Encerramento (aluno com observação)</label>
     <textarea id="mf-fecho" data-modelo="familia.fecho" rows="3">${esc(a.familia.fecho)}</textarea>
-    <details class="por-obs"${Object.values(a.familia.porObs || {}).some((v) => String(v).trim()) ? " open" : ""}><summary>Fim diferente para cada observação</summary>
-      <p class="dica">Deixe vazio para usar o fim de cima.</p>
+    <details class="por-obs"${Object.values(a.familia.porObs || {}).some((v) => String(v).trim()) ? " open" : ""}><summary>Encerramento por observação</summary>
+      <p class="dica">Em branco: usa o encerramento padrão.</p>
       ${E.obs.map((o, i) => `<label for="mfo-${i}">${esc(o)}</label>
-      <textarea id="mfo-${i}" data-fechoobs="${esc(o)}" rows="2" placeholder="Usa o fim padrão">${esc(a.familia.porObs?.[o] || "")}</textarea>`).join("")}
+      <textarea id="mfo-${i}" data-fechoobs="${esc(o)}" rows="2" placeholder="Encerramento padrão">${esc(a.familia.porObs?.[o] || "")}</textarea>`).join("")}
     </details>
-    <label for="mf-fechoFalta">Fim (quando faltou)</label>
+    <label for="mf-fechoFalta">Encerramento (aluno faltou)</label>
     <textarea id="mf-fechoFalta" data-modelo="familia.fechoFalta" rows="3">${esc(a.familia.fechoFalta)}</textarea>
     <label for="aj-nome">No meio da frase, usar</label>
     <select id="aj-nome" data-modelo="familia.nomeNaFrase">${opcoes([["primeiro", "Só o primeiro nome (Ana)"], ["completo", "O nome completo (Ana Clara Souza)"]], a.familia.nomeNaFrase)}</select>
@@ -451,7 +451,7 @@ export function telaAjustes(E, abertos = new Set()) {
 
   <section class="folha">
     <h2>Mensagem para a direção</h2>
-    <label for="md-saudacao">Começo</label>
+    <label for="md-saudacao">Saudação</label>
     <input id="md-saudacao" data-modelo="direcao.saudacao" autocomplete="off" value="${esc(a.direcao.saudacao)}">
     <label for="md-despedida">Despedida</label>
     <input id="md-despedida" data-modelo="direcao.despedida" autocomplete="off" value="${esc(a.direcao.despedida)}">
@@ -462,8 +462,8 @@ export function telaAjustes(E, abertos = new Set()) {
 
   <section class="folha">
     <h2>Mensagens prontas</h2>
-    <p class="dica">Mensagens que você manda sempre. Aparecem em Mensagens para mandar para um aluno, para cada família ou para a turma toda.
-      Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome (para a turma toda viram "${SEM_NOME}"). A assinatura entra sozinha no fim.</p>
+    <p class="dica">Mensagens frequentes. Ficam disponíveis em Mensagens, para um aluno, para cada família ou para a turma toda.
+      Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome (para a turma toda viram "${SEM_NOME}"). A assinatura é incluída automaticamente no final.</p>
     ${(E.modelos || []).map((m, i) => `
     <div class="modelo">
       <div class="aluno"><label for="mt-${i}" class="oculto">Nome da mensagem ${i + 1}</label>
@@ -495,8 +495,8 @@ export function telaAjustes(E, abertos = new Set()) {
 
   <section class="folha">
     <h2>Cópia de segurança</h2>
-    <p class="dica">Os dados ficam só neste aparelho. Baixe uma cópia de vez em quando e guarde no Drive, no e-mail ou mande para você no WhatsApp. Para trocar de aparelho, restaure a cópia no novo.</p>
-    <p>Última cópia: <b>${a.ultimoBackup ? dataBR(a.ultimoBackup) : "nenhuma ainda"}</b></p>
+    <p class="dica">Os dados ficam salvos apenas neste aparelho. Baixe uma cópia com frequência e guarde no Drive, no e-mail ou no WhatsApp. Para trocar de aparelho, restaure a cópia no aparelho novo.</p>
+    <p>Última cópia: <b>${a.ultimoBackup ? dataBR(a.ultimoBackup) : "nenhuma"}</b></p>
     <label for="aj-lembrarBackup">Me lembrar de fazer cópia</label>
     <select id="aj-lembrarBackup" data-aj="lembrarBackup">${opcoes([[0, "Nunca"], [3, "A cada 3 dias"], [7, "Toda semana"], [15, "A cada 15 dias"], [30, "Todo mês"]], a.lembrarBackup)}</select>
     <div class="atalhos">
@@ -568,11 +568,11 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
       </div>` : c?.semAula ? `
       <p class="chamada-livre">Hoje não teve chamada.</p>
       <button class="chip" data-acao="desfazerSemChamada" data-dia="${hoje}">${icone("refazer")} Desfazer</button>` : fimDeSemana(hoje) ? `
-      <p class="chamada-livre">Hoje é ${diaSemana(hoje).toLowerCase()}: não tem chamada.</p>` : `
+      <p class="chamada-livre">${maiuscula(diaSemana(hoje))}: sem chamada.</p>` : `
       <p class="chamada-pendente">A chamada de hoje ainda não foi feita.</p>
       <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>
       <button class="chip" data-acao="semChamada" data-dia="${hoje}">Hoje não teve chamada</button>`}
-    ${nOutros ? `<a class="lembrete-msgs" href="#mensagens" data-acao="verPendentes">${icone("copiar")} <span>${nOutros} mensage${nOutros === 1 ? "m" : "ns"} de ${outrosDias.length === 1 ? "um dia anterior ficou" : `${outrosDias.length} dias anteriores ficaram`} sem mandar. <b>Ver</b></span></a>` : ""}
+    ${nOutros ? `<a class="lembrete-msgs" href="#mensagens" data-acao="verPendentes">${icone("copiar")} <span>${nOutros} mensage${nOutros === 1 ? "m" : "ns"} de ${outrosDias.length === 1 ? "um dia anterior" : `${outrosDias.length} dias anteriores`} não enviada${nOutros === 1 ? "" : "s"}. <b>Ver</b></span></a>` : ""}
   </section>
   ${blocoAvisos(E, t, lista, hoje)}
 
@@ -619,7 +619,7 @@ function blocoAvisos(E, t, lista, hoje) {
   <section class="folha avisos">
     <h2>Atenção</h2>
     ${v.map((x) => `<a class="aviso-aluno ${x.tipo}" href="#aluno-${x.aluno.id}"><b>${esc(x.aluno.nome)}</b><span>${x.tipo === "dever" ? `${x.n} aulas seguidas sem fazer o dever` : `faltou as últimas ${x.n} aulas`}</span></a>`).join("")}
-    <p class="dica">Toque no nome para ver a ficha. Dá para mudar ou desligar este aviso em Ajustes.</p>
+    <p class="dica">Toque no nome para ver a ficha. Este aviso pode ser alterado ou desligado em Ajustes.</p>
   </section>`;
 }
 
@@ -630,16 +630,16 @@ function blocoRelatorio(E, t, p, rel) {
   return `
   <section class="folha relatorio">
     <h2>Baixar relatório</h2>
-    <p class="dica">Período: <b>${esc(p.rotulo)}</b> (o mesmo das estatísticas; troque lá em cima entre mês, bimestre, semestre, ano ou datas).</p>
+    <p class="dica">Período: <b>${esc(p.rotulo)}</b> (o mesmo das estatísticas acima).</p>
     <div class="segmento" role="radiogroup" aria-label="Relatório de">
       ${op("turma", "Turma")}${op("aluno", "Aluno")}${op("geral", "Geral")}
     </div>
     ${rel.alcance === "aluno" ? `
     <label for="relAluno">Aluno</label>
     <select id="relAluno"><option value="">Escolha o aluno</option>${alunos.map((a) => `<option value="${a.id}"${rel.aluno === a.id ? " selected" : ""}>${esc(a.nome)}${a.ativo === false ? " (saiu)" : ""}</option>`).join("")}</select>` : ""}
-    <p class="dica">${rel.alcance === "geral" ? `Todas as turmas (${E.turmas.length}), uma depois da outra, com um quadro comparando.` : rel.alcance === "aluno" ? "Números do aluno e cada dia de aula, com as observações." : `Números de ${esc(t.nome)}, mês a mês, observações e a tabela de todos os alunos.`}</p>
+    <p class="dica">${rel.alcance === "geral" ? `Todas as turmas (${E.turmas.length}), com quadro comparativo.` : rel.alcance === "aluno" ? "Resumo do aluno e registro de cada dia, com observações." : `Resumo de ${esc(t.nome)} por mês, observações e tabela com todos os alunos.`}</p>
     <div class="atalhos"><button class="botao" data-acao="baixarRelatorio">${icone("baixar")} Baixar relatório</button></div>
-    <p class="dica">O arquivo abre no navegador. Lá dentro tem o botão para imprimir ou salvar em PDF.</p>
+    <p class="dica">O relatório abre no navegador, com opção de imprimir ou salvar em PDF.</p>
   </section>`;
 }
 

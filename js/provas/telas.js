@@ -99,7 +99,7 @@ export function telaInicio(E, turma) {
   const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
   return `
   <section class="boas-vindas">
-    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word ou PDF${COM_LINK ? ", e a prova com som vai por link para o tablet do aluno" : ""}.</p>
+    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Saída em Word ou PDF${COM_LINK ? "; a prova com som pode ser enviada por link para o tablet do aluno" : ""}.</p>
     <div class="acoes-inicio">
       <label class="botao grande" for="arquivoWord">${icone("word")} Abrir prova do Word</label>
       <button class="botao claro" data-acao="prova-branco">${icone("mais")} Começar em branco</button>
@@ -107,11 +107,11 @@ export function telaInicio(E, turma) {
     <details class="passo"><summary>A prova está no Google Drive?</summary>
       <ol><li>Abra a prova no app do Google Docs.</li>
         <li>Toque nos 3 pontinhos &gt; Compartilhar e exportar &gt; Salvar como Word (.docx).</li>
-        <li>Volte aqui, toque em "Abrir prova do Word" e escolha o arquivo novo, na pasta do Drive.</li></ol>
-      <p class="dica">Depois de adaptar, toque em "Word" e escolha "Drive" para guardar a prova pronta de volta lá.</p></details>
+        <li>No app, toque em "Abrir prova do Word" e selecione o arquivo novo na pasta do Drive.</li></ol>
+      <p class="dica">Para salvar a prova adaptada no Drive, toque em "Word" e escolha "Drive".</p></details>
     ${falta ? `<p class="lembrete">${icone("ajustes")} <span>Coloque o nome e a logo do colégio em <a href="#provas-ajustes">Ajustes</a>. Eles entram no cabeçalho de todas as provas.</span></p>` : ""}
   </section>
-  <h2>Suas provas ${provas.length ? `<small>${provas.length}</small>` : ""}</h2>
+  <h2>Provas ${provas.length ? `<small>${provas.length}</small>` : ""}</h2>
   ${provas.length ? `<ul class="lista-provas">${provas.map((p) => `
     <li class="cartao prova">
       <div class="prova-txt">
@@ -129,7 +129,7 @@ export function telaInicio(E, turma) {
       </div>
       ${listaAdaptadas(E, p, turma)}
     </li>`).join("")}</ul>`
-    : `<p class="vazio">Nenhuma prova ainda. Abra o arquivo do Word da prova para começar.</p>`}`;
+    : `<p class="vazio">Nenhuma prova. Abra um arquivo do Word para começar.</p>`}`;
 }
 
 // ---------- Aprovação (lado da professora) ----------
@@ -162,12 +162,12 @@ function painelAprovacao(E, p, abrirColar = false) {
       <label for="colarDevolutiva">Cole aqui o link (ou o e-mail inteiro) da direção</label>
       <textarea id="colarDevolutiva" rows="2" placeholder="Toque e segure para colar"></textarea>
       <div class="linha-bts"><button class="botao claro" data-acao="devolutiva-colar">Ler a resposta</button></div>
-      <p class="dica">Ela respondeu só por escrito? Marque você mesma:</p>
+      <p class="dica">Resposta só por escrito? Marque manualmente:</p>
       <textarea id="comentarioManual" rows="2" placeholder="O que a direção pediu (se pediu alterações)"></textarea>
       <div class="linha-bts"><button class="botao claro" data-acao="marcar-aprovada" data-id="${p.id}">Foi aprovada</button><button class="botao claro" data-acao="marcar-alterar" data-id="${p.id}">Pediu alterações</button></div></details>` : "";
   return `<section class="cartao aprov aprov-${a?.status || "nada"}">
     <h3>Aprovação da direção</h3>
-    ${a ? `<p><b>${SITUACAO[a.status]}</b>${a.versao > 1 ? ` (versão ${a.versao})` : ""}</p>` : `<p class="dica">Quando a prova estiver pronta, mande para a direção ler e aprovar.${E.emailDirecao ? "" : ` Cadastre o e-mail da direção em <a href="#provas-ajustes">Ajustes</a> para mandar por e-mail.`}</p>`}
+    ${a ? `<p><b>${SITUACAO[a.status]}</b>${a.versao > 1 ? ` (versão ${a.versao})` : ""}</p>` : `<p class="dica">Com a prova pronta, envie para aprovação da direção.${E.emailDirecao ? "" : ` Cadastre o e-mail da direção em <a href="#provas-ajustes">Ajustes</a> para mandar por e-mail.`}</p>`}
     ${a?.status === "alterar" && a.comentario ? `<p class="comentario">${esc(a.comentario)}</p><p class="dica">Faça as mudanças nesta tela e envie de novo.</p>` : ""}
     ${a?.mudou ? `<p class="adulto-alerta">A prova mudou depois de aprovada. Se a mudança for importante, envie de novo.</p>` : ""}
     ${a?.status === "aprovada" && !a.mudou ? "" : `<div class="linha-bts">${pedir}</div>`}
@@ -184,17 +184,17 @@ function questaoEditor(q, i, total) {
   const L = "abcdefghij";
   let corpo = "";
   if (q.tipo === "multipla") {
-    corpo = `<div class="sub"><p class="sub-tit">Alternativas <span class="dica">marque a correta (o app precisa dela para tirar alternativas)</span></p>
+    corpo = `<div class="sub"><p class="sub-tit">Alternativas <span class="dica">marque a correta (necessária para reduzir alternativas)</span></p>
       ${(q.alternativas || []).map((a, k) => linhaLista(L[k] + ")", a.texto, `data-sub="alternativas" data-i="${k}"`,
         `<label class="certa" title="Correta"><input type="radio" name="certa-${q.id}" data-acao="certa" data-i="${k}"${a.correta ? " checked" : ""}><span class="oculto">Correta</span></label>`)).join("")}
       <button class="botao mini claro" data-acao="sub-mais" data-sub="alternativas">${icone("mais")} Alternativa</button></div>`;
   } else if (q.tipo === "vf") {
-    corpo = `<div class="sub"><p class="sub-tit">Frases para V ou F <span class="dica">escolha V ou F em cada uma, se quiser (é o gabarito)</span></p>
+    corpo = `<div class="sub"><p class="sub-tit">Frases para V ou F <span class="dica">gabarito opcional: V ou F em cada uma</span></p>
       ${(q.itensVF || []).map((v, k) => linhaLista("( )", v.texto, `data-sub="itensVF" data-i="${k}"`,
         `<select class="vf-certa" data-sub="itensVF" data-i="${k}" data-campo="certa" aria-label="Resposta certa da frase ${k + 1}"><option value="">?</option><option value="V"${v.certa === "V" ? " selected" : ""}>V</option><option value="F"${v.certa === "F" ? " selected" : ""}>F</option></select>`)).join("")}
       <button class="botao mini claro" data-acao="sub-mais" data-sub="itensVF">${icone("mais")} Frase</button></div>`;
   } else if (q.tipo === "itens") {
-    corpo = `<div class="sub"><p class="sub-tit">Itens <span class="dica">e quantas linhas cada um tem para responder</span></p>
+    corpo = `<div class="sub"><p class="sub-tit">Itens <span class="dica">e número de linhas para resposta</span></p>
       ${(q.itens || []).map((it, k) => `<div class="linha-lista"><span class="letra-lista">${L[k]})</span><input type="text" value="${esc(it.texto)}" data-sub="itens" data-i="${k}"><label class="num-linhas"><span class="oculto">Linhas</span><input type="number" min="0" max="12" value="${it.linhas ?? 2}" data-sub="itens" data-i="${k}" data-campo="linhas"></label><button class="botao icone-so mini claro" data-acao="sub-apagar" data-sub="itens" data-i="${k}" aria-label="Tirar">${icone("fechar")}</button></div>`).join("")}
       <button class="botao mini claro" data-acao="sub-mais" data-sub="itens">${icone("mais")} Item</button></div>`;
   } else {
@@ -213,7 +213,7 @@ function questaoEditor(q, i, total) {
       </span>
     </header>
     <div class="enunciado">
-      <div class="ferramentas"><button class="botao mini claro" data-acao="destacar" title="Selecione palavras e toque aqui">${icone("negrito")} Destacar</button><span class="dica">Selecione palavras e toque em Destacar. Elas ficam entre ** e saem em negrito.</span></div>
+      <div class="ferramentas"><button class="botao mini claro" data-acao="destacar" title="Selecione palavras e toque aqui">${icone("negrito")} Destacar</button><span class="dica">Selecione palavras e toque em Destacar. O trecho fica entre ** e sai em negrito.</span></div>
       <textarea data-qc="enunciado" rows="3" aria-label="Enunciado da questão ${i + 1}">${esc(q.enunciado)}</textarea>
     </div>
     <div class="imagens">
@@ -234,7 +234,7 @@ function trazerHtml(E, p) {
     ${outras.map((o) => `<details><summary>${esc(o.nome || o.titulo || "Prova")} <span class="dica">(${o.questoes.length})</span></summary>
       ${o.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-trazer="${o.id}:${q.id}"><span><b>${i + 1}.</b> ${esc(q.enunciado.replace(/\*\*/g, "").slice(0, 90))}${q.enunciado.length > 90 ? "..." : ""}</span></label>`).join("")}</details>`).join("")}
     <div class="linha-bts"><button class="botao" data-acao="trazer-ok">${icone("mais")} Trazer as marcadas</button><button class="botao claro" data-acao="trazer-fechar">Cancelar</button></div>
-    <p class="dica">Elas entram no fim desta prova, como cópia (mudar aqui não muda a outra prova).</p></section>`;
+    <p class="dica">As questões são copiadas para o fim desta prova. Alterações aqui não afetam a prova de origem.</p></section>`;
 }
 
 export function telaEditar(E, p, trazer = false, colar = false) {
@@ -244,7 +244,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
     <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a>
   </div>
   <h1>Revisar a prova</h1>
-  <p class="dica">Confira se o app separou as questões direito. Tudo que mudar aqui vale para todas as adaptações.</p>
+  <p class="dica">Confira se as questões foram separadas corretamente. As alterações valem para todas as adaptações.</p>
   ${p.aprovacao ? painelAprovacao(E, p, colar) : ""}
   <section class="cartao dados-prova">
     <label class="campo largo">Nome para você achar depois <input type="text" value="${esc(p.nome)}" data-p="nome"></label>
@@ -261,7 +261,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   ${p.aprovacao ? "" : painelAprovacao(E, p, colar)}
   <section class="cartao">
     <h3>A prova original, sem adaptação</h3>
-    <p class="dica">Para guardar no Drive ou mandar para quem imprime.</p>
+    <p class="dica">Para salvar no Drive ou enviar para impressão.</p>
     <div class="linha-bts"><button class="botao" data-acao="original-word" data-id="${p.id}">${icone("word")} Baixar Word</button><button class="botao claro" data-acao="original-pdf" data-id="${p.id}">${icone("imprimir")} Imprimir ou PDF</button></div>
   </section>
   <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a></div>
@@ -295,32 +295,32 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
     <a class="voltar" href="#prova-editar/${p.id}">${icone("editar")} Revisar questões</a>
   </div>
   <h1>${esc(p.nome || p.titulo || "Prova")}<small class="sub-h1">${quem ? `Adaptada para ${esc(quem)}` : "Nova adaptação"}</small></h1>
-  ${COM_DIRECAO && alvo?.aprovacao?.status === "alterar" ? `<div class="cartao aprov aprov-alterar"><p><b>A direção pediu alterações</b></p>${alvo.aprovacao.comentario ? `<p class="comentario">${esc(alvo.aprovacao.comentario)}</p>` : ""}<p class="dica">Mude o que precisar aqui embaixo e, no fim da tela, toque em "Enviar de novo para aprovação".</p></div>` : ""}
-  <p class="dica">Cada adaptação fica separada, embaixo da prova na lista. As questões vêm da prova original: se você corrigir a prova, todas as adaptações saem corrigidas.${outras.length ? ` Esta prova já tem ${outras.length === 1 ? "outra adaptação" : `outras ${outras.length} adaptações`}: ${outras.map((x) => esc(rotuloAd(E, x, turma))).join(", ")}.` : ""}</p>
+  ${COM_DIRECAO && alvo?.aprovacao?.status === "alterar" ? `<div class="cartao aprov aprov-alterar"><p><b>A direção pediu alterações</b></p>${alvo.aprovacao.comentario ? `<p class="comentario">${esc(alvo.aprovacao.comentario)}</p>` : ""}<p class="dica">Faça as alterações abaixo e toque em "Enviar de novo para aprovação", no fim da tela.</p></div>` : ""}
+  <p class="dica">Cada adaptação é salva separadamente, abaixo da prova na lista. As questões vêm da prova original: correções na original valem para todas as adaptações.${outras.length ? ` Esta prova já tem ${outras.length === 1 ? "outra adaptação" : `outras ${outras.length} adaptações`}: ${outras.map((x) => esc(rotuloAd(E, x, turma))).join(", ")}.` : ""}</p>
   <div class="adaptar">
     <div class="controles">
       <section class="cartao">
         <h3>1. Para quem é</h3>
         <label class="op-sel"><span>Aluno</span><select id="perfilSel"><option value="">Nenhum (só as adaptações)</option>${semPerfil.length ? `<optgroup label="Turma ${esc(turma.nome)}">${semPerfil.map((x) => `<option value="c:${x.id}"${!s.alunoId && x.id === s.classeId ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</optgroup>` : ""}${comPerfil.length ? `<optgroup label="Com adaptações guardadas">${comPerfil.map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</optgroup>` : ""}${!s.alunoId && s.classeId && !semPerfil.some((x) => x.id === s.classeId) ? `<option value="c:${s.classeId}" selected>${esc(s.quem)}</option>` : ""}<option value="outro"${s.outro ? " selected" : ""}>Outro (não está na turma)</option></select></label>
         ${s.outro ? `<label class="op-sel"><span>Nome ou apelido</span><input type="text" id="quemOutro" value="${esc(s.quem || "")}" maxlength="40" placeholder="Ex.: Ana"></label>` : ""}
-        <p class="dica">Escolha qualquer aluno e marque as adaptações que ele precisa, mesmo que nunca tenha sido adaptado antes. Quem tem adaptações guardadas já vem com elas marcadas.</p>
+        <p class="dica">Escolha um aluno e marque as adaptações necessárias. Alunos com adaptações salvas já vêm com elas marcadas.</p>
         <p class="sub-tit">Atalhos (marcam as adaptações que costumam ajudar)</p>
         <div class="chips">${Object.entries(ATALHOS).map(([k, a]) => `<button class="chip" data-atalho="${k}" aria-pressed="${s.atalhos.includes(k)}">${esc(a.nome)}<small>${esc(a.cid)}</small></button>`).join("")}</div>
-        <p class="dica">O atalho só marca o que costuma ajudar. Ajuste para o seu aluno: cada criança é de um jeito. O diagnóstico não fica salvo.</p>
+        <p class="dica">O atalho marca as adaptações mais comuns. Ajuste conforme o aluno. O diagnóstico não é salvo.</p>
         <label class="op-sel"><span>Nome desta adaptação (opcional)</span><input type="text" id="adNome" value="${esc(ad.nome || "")}" maxlength="40" placeholder="Ex.: Grupo da leitura"></label>
-        <p class="dica">Para um grupo de alunos com as mesmas adaptações. Para um aluno só, não precisa.</p>
+        <p class="dica">Para um grupo de alunos com as mesmas adaptações. Opcional para um aluno só.</p>
       </section>
       <p class="passo-tit">2. Marque as adaptações <button class="botao claro so-celular" data-acao="ver-previa">${icone("olho")} Ver como fica</button></p>
       ${GRUPOS.map((g) => { const marc = itensDoGrupo(g, aj); return grupo(g.titulo, marc.length ? marc.join(" · ") : "Nada marcado", g.campos.filter((c) => !c.soComSom || aj.som).map((c) => campoAj(c, aj)).join("")); }).join("")}
       ${grupo("Questões que entram", escolhidas ? `${escolhidas.length} de ${p.questoes.length}` : `Todas (${p.questoes.length})`, `
         <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>`)}
       ${grupo("Orientações para quem aplica", aj.orientacoes.length ? `${aj.orientacoes.length} marcada${aj.orientacoes.length > 1 ? "s" : ""}` : "Nenhuma", `
-        <p class="dica">Ficam só aqui no app, para você consultar: não saem no Word nem no PDF (economiza uma folha).</p>
+        <p class="dica">Apenas para consulta no app. Não saem no Word nem no PDF (economiza uma folha).</p>
         ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}`)}
       <section class="cartao salvar-adapt">
         <h3>3. Pronto?</h3>
-        <p class="dica">Ao salvar, esta adaptação vira um item na lista, embaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}${COM_DIRECAO ? ", e você pede a aprovação dela à direção (cada adaptada tem a sua)" : ""}.</p>
-        ${perfil || s.classeId || (s.outro && s.quem) ? `<p class="dica">As adaptações também ficam guardadas para ${esc(perfil ? nomeDo(perfil, turma) : s.quem)}: na próxima prova, é só escolher o nome que elas já vêm marcadas.</p>` : ""}
+        <p class="dica">A adaptação salva aparece na lista, abaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}${COM_DIRECAO ? ". Cada adaptação tem a sua aprovação da direção" : ""}.</p>
+        ${perfil || s.classeId || (s.outro && s.quem) ? `<p class="dica">As adaptações também ficam salvas para ${esc(perfil ? nomeDo(perfil, turma) : s.quem)} e vêm marcadas na próxima prova.</p>` : ""}
         <button class="botao grande" data-acao="adapt-salvar">${icone("check")} Salvar adaptação</button>
       </section>
       ${ad.nova ? "" : painelAprovacao(E, alvo, abrirColar)}
@@ -340,7 +340,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
         <label class="op-sel"><span>O link abre</span><select id="validadeSel">${[["hoje", "Só hoje"], ["7", "Por 7 dias"], ["30", "Por 30 dias"], ["0", "Sem prazo"]].map(([v, t]) => `<option value="${v}"${(p.validade ?? "7") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <button class="botao claro" data-acao="enviar-treino">${icone("tablet")} Link de treino</button>
       </div>
-      <p class="dica">O treino tem 3 perguntas fáceis, com as mesmas adaptações, para o aluno aprender a usar e você testar o som antes da prova. Não vale nota.</p>` : `<p class="dica">O link para o tablet é só para a prova com som. Para mandar por link, marque "Prova com som" nas adaptações.</p>`}
+      <p class="dica">O treino tem 3 perguntas fáceis, com as mesmas adaptações, para o aluno aprender a usar e você testar o som antes da prova. Não vale nota.</p>` : `<p class="dica">O link para o tablet é exclusivo da prova com som. Para usá-lo, marque "Prova com som" nas adaptações.</p>`}
       ${m.avisos.length ? `<div class="avisos">${m.avisos.map((a) => `<p>${esc(a)} <a href="#prova-editar/${p.id}">Revisar</a></p>`).join("")}</div>` : ""}
       <div class="previa" id="previa"></div>
     </div>
@@ -364,8 +364,8 @@ export function telaPerfis(E, turma) {
     </li>`;
   return `
   <h1>Adaptações dos alunos</h1>
-  <p class="dica">${turma ? `Turma ${esc(turma.nome)} (a mesma da Chamada). ` : ""}Cada aluno guarda só as adaptações que funcionam para ele. Nenhum diagnóstico fica salvo. Para guardar, escolha as adaptações na tela "Adaptar" de uma prova e toque em "Guardar adaptações".</p>
-  ${daTurma.length ? `<ul class="lista-perfis">${ordem(daTurma).map(cartao).join("")}</ul>` : `<p class="vazio">Nenhum aluno ${turma ? "desta turma " : ""}com adaptações ainda.</p>`}
+  <p class="dica">${turma ? `Turma ${esc(turma.nome)} (a mesma da Chamada). ` : ""}Adaptações salvas por aluno. Nenhum diagnóstico é salvo. Para salvar, marque as adaptações na tela "Adaptar" de uma prova e toque em "Guardar adaptações".</p>
+  ${daTurma.length ? `<ul class="lista-perfis">${ordem(daTurma).map(cartao).join("")}</ul>` : `<p class="vazio">Nenhum aluno ${turma ? "desta turma " : ""}com adaptações.</p>`}
   ${outros.length ? `<h2>Outros <small>${outros.length}</small></h2><ul class="lista-perfis">${ordem(outros).map(cartao).join("")}</ul>` : ""}
   ${semAdapt.length ? `<details class="passo"><summary>Sem adaptações na turma (${semAdapt.length})</summary><p class="dica">${semAdapt.map((x) => esc(x.nome)).sort((a, b) => a.localeCompare(b, "pt-BR")).join(" · ")}</p></details>` : ""}`;
 }
@@ -393,7 +393,7 @@ export function telaAjustes(E, permanente) {
     <div class="logo-area">
       <div class="logo-caixa">${E.logo ? `<img src="${esc(E.logo.src)}" alt="Logo do colégio">` : `<span class="dica">Sem logo</span>`}</div>
       <div>
-        <p><b>Logo do colégio</b><br><span class="dica">Sai no canto esquerdo do cabeçalho, pequena e alinhada, em todas as provas.</span></p>
+        <p><b>Logo do colégio</b><br><span class="dica">Aparece no canto esquerdo do cabeçalho de todas as provas.</span></p>
         <label class="botao claro">${icone("copia")} ${E.logo ? "Trocar logo" : "Escolher logo"}<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" class="oculto" data-acao="logo"></label>
         ${E.logo ? `<button class="botao claro" data-acao="logo-tirar">${icone("fechar")} Tirar</button>` : ""}
       </div>
@@ -439,12 +439,12 @@ export function telaAjustes(E, permanente) {
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas e as adaptações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) inclui as provas e as adaptações, além da Chamada. ${permanente ? "" : "O navegador pode apagar os dados se faltar espaço: faça cópias com frequência."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">
     <h3>Apagar as provas</h3>
-    <p class="dica">Tira as provas, as adaptações, as respostas e o cabeçalho deste aparelho. A Chamada não muda.</p>
+    <p class="dica">Remove as provas, as adaptações, as respostas e o cabeçalho deste aparelho. A Chamada não é alterada.</p>
     <button class="botao perigo" data-acao="apagar-tudo">${icone("lixo")} Apagar as provas</button>
   </section>`;
 }
@@ -471,8 +471,8 @@ export function telaRecebidas(E) {
   }).join("")}</ul>` : `<p class="vazio">Nenhuma resposta ainda.</p>`}
   <section class="cartao">
     <h3>O link não abriu aqui?</h3>
-    <p class="dica">Se você usa o app instalado na tela de início, o link pode abrir no navegador em vez do app. Copie a mensagem do aluno e cole aqui.</p>
-    <textarea id="colarResp" rows="3" aria-label="Mensagem do aluno com o link" placeholder="Cole aqui a mensagem com o link"></textarea>
+    <p class="dica">Com o app instalado na tela de início, o link pode abrir no navegador. Nesse caso, copie a mensagem do aluno e cole abaixo.</p>
+    <textarea id="colarResp" rows="3" aria-label="Mensagem do aluno com o link" placeholder="Mensagem com o link"></textarea>
     <button class="botao" data-acao="resp-colar">${icone("check")} Corrigir</button>
   </section>`;
 }
@@ -495,7 +495,7 @@ export function telaResultado(E, res) {
     if (g.tipo === "multipla") {
       corpo = it.escolhida == null ? `<p class="dica">Não marcou.</p>` : `<p>Marcou <b>${esc(alt(it.escolhida))}</b></p>`;
       if (it.status === "errada" || it.status === "branco") corpo += `<p class="dica">Certa: ${esc(alt(it.certa))}</p>`;
-      if (it.status === "semGabarito") corpo += `<p class="dica">Marque a alternativa correta em Revisar para as próximas provas corrigirem sozinhas.</p>`;
+      if (it.status === "semGabarito") corpo += `<p class="dica">Marque a alternativa correta em Revisar para que as próximas provas sejam corrigidas automaticamente.</p>`;
     } else if (g.tipo === "vf") {
       corpo = `<ul class="res-vf">${g.frases.map((f, k) => {
         const m = (it.vf || [])[k], ok = g.vf[k] && m === g.vf[k];
@@ -536,7 +536,7 @@ export function telaAprovacoes(E) {
   const profs = Object.keys(porProf).sort((a, b) => a.localeCompare(b, "pt-BR"));
   return `
   <h1>Aprovações</h1>
-  <p class="dica">Os pedidos que as professoras mandaram para você aprovar. Ficam guardados só neste navegador.</p>
+  <p class="dica">Pedidos de aprovação recebidos. Ficam salvos apenas neste navegador.</p>
   ${profs.length ? profs.map((prof) => {
     const peds = porProf[prof];
     const ultimas = Object.values(peds.reduce((m, x) => { if (!m[x.pid] || m[x.pid].ver < x.ver) m[x.pid] = x; return m; }, {})).sort((a, b) => b.quando - a.quando);
