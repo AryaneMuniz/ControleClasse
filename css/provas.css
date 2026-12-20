@@ -73,9 +73,9 @@ body[data-area=provas] input[type=checkbox], body[data-area=provas] input[type=r
 }
 body[data-area=provas] input[type=number] { width: 80px; }
 body[data-area=provas][data-tela=provas-adaptar] main { max-width: 1240px; }
-body[data-area=provas] a { color: var(--azul); }
-body[data-area=provas] a.botao { color: var(--folha); }
-body[data-area=provas] a.botao.claro { color: var(--azul); }
+body[data-area=provas] main a { color: var(--azul); }
+body[data-area=provas] main a.botao { color: var(--folha); }
+body[data-area=provas] main a.botao.claro { color: var(--azul); }
 
 /* ---------- Início ---------- */
 .boas-vindas p { max-width: 640px; }
