@@ -4,7 +4,7 @@ import { icone } from "./icones.js";
 import { ATALHOS, ORIENTACOES, PADRAO } from "./adaptacoes.js";
 import { esc } from "./papel.js";
 import { corrigir, numBR, letraDe } from "./correcao.js";
-import { situacao } from "./aprovacao.js";
+import { situacao, alvoAprov } from "./aprovacao.js";
 
 export { esc };
 
@@ -62,22 +62,26 @@ export function resumoAj(aj) {
 // Adaptações de uma prova, cada uma um item com os próprios botões.
 const rotuloAd = (E, ad, turma) => {
   const al = E.alunos.find((a) => a.id === ad.alunoId);
-  const quem = al ? nomeDo(al, turma) : "";
+  const quem = al ? nomeDo(al, turma) : ad.quem || "";
   return ad.nome?.trim() ? `${ad.nome.trim()}${quem && quem !== ad.nome.trim() ? ` (${quem})` : ""}` : quem || "Sem nome";
 };
+const curto = (t) => { const r = t.split(" · "); return r.length > 3 ? `${r.slice(0, 3).join(" · ")} e mais ${r.length - 3}` : t; };
 function listaAdaptadas(E, p, turma) {
-  const ads = p.adaptadas || [];
+  const ads = (p.adaptadas || []).filter((a) => !a.nova);
   if (!ads.length) return "";
-  return `<ul class="adaptadas">${ads.map((ad) => {
+  return `<p class="adaptadas-tit">Adaptações desta prova <span class="dica">(cada uma é aprovada à parte)</span></p><ul class="adaptadas">${ads.map((ad) => {
     const d = `data-prova="${p.id}" data-ad="${ad.id}"`;
+    const alvo = alvoAprov(p, ad);
     return `<li class="adaptada">
       <div class="adaptada-txt"><h4>Adaptada · ${esc(rotuloAd(E, ad, turma))}</h4>
-        <p class="dica">${esc(resumoAj({ ...PADRAO, ...(ad.aj || {}) }))}${ad.aj?.questoes ? ` · ${ad.aj.questoes.length} de ${p.questoes.length} questões` : ""}</p></div>
+        <p class="dica">${esc(curto(resumoAj({ ...PADRAO, ...(ad.aj || {}) })))}${ad.aj?.questoes ? ` · ${ad.aj.questoes.length} de ${p.questoes.length} questões` : ""}</p>
+        ${seloAprovacao(alvo)}</div>
       <div class="adaptada-bts">
         <button class="botao claro" data-acao="baixar-word" ${d}>${icone("word")} Word</button>
         <button class="botao claro" data-acao="imprimir" ${d}>${icone("imprimir")} PDF</button>
         <button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>
         <a class="botao claro" href="#prova-adaptar/${p.id}/${ad.id}">${icone("adaptar")} Ajustar</a>
+        ${botoesAprovacao(E, alvo)}
       </div>
     </li>`;
   }).join("")}</ul>`;
@@ -249,12 +253,15 @@ function campoAj(c, aj) {
 // Nome do aluno para mostrar: o da turma (Chamada), se o perfil estiver ligado a ele.
 const nomeDo = (a, turma) => turma?.alunos.find((x) => x.id === a.classeId)?.nome || a.apelido;
 
-export function telaAdaptar(E, p, ad, s, m, turma) {
+export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
   const aj = s.aj;
   const perfil = E.alunos.find((a) => a.id === s.alunoId);
   const escolhidas = aj.questoes;
   const outras = (p.adaptadas || []).filter((x) => x !== ad && !x.nova);
-  const quem = ad.nome?.trim() || (perfil ? nomeDo(perfil, turma) : "");
+  const quem = ad.nome?.trim() || (perfil ? nomeDo(perfil, turma) : s.quem || "");
+  // Quem pode receber: alunos com adaptações guardadas e QUALQUER aluno da turma (escolhe as adaptações na hora).
+  const comPerfil = [...E.alunos].sort((a, b) => nomeDo(a, turma).localeCompare(nomeDo(b, turma), "pt-BR"));
+  const semPerfil = (turma?.alunos || []).filter((x) => x.ativo !== false && !E.alunos.some((a) => a.classeId === x.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return `
   <div class="topo-tela">
     <a class="voltar" href="#provas">${icone("esq")} Provas</a>
@@ -265,14 +272,16 @@ export function telaAdaptar(E, p, ad, s, m, turma) {
   <div class="adaptar">
     <div class="controles">
       <section class="cartao">
-        <h3>Para quem é</h3>
-        <label class="op-sel"><span>Nome desta adaptação (opcional)</span><input type="text" id="adNome" value="${esc(ad.nome || "")}" maxlength="40" placeholder="Ex.: Grupo da leitura em voz"></label>
-        <p class="dica">Use para um grupo de alunos com as mesmas adaptações. Para um aluno só, basta escolher o perfil abaixo.</p>
-        <label class="op-sel"><span>Perfil do aluno</span><select id="perfilSel"><option value="">Nenhum (escolher agora)</option>${[...E.alunos].sort((a, b) => nomeDo(a, turma).localeCompare(nomeDo(b, turma), "pt-BR")).map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</select></label>
-        <p class="sub-tit">Atalhos</p>
+        <h3>1. Para quem é</h3>
+        <label class="op-sel"><span>Aluno</span><select id="perfilSel"><option value="">Nenhum (só as adaptações)</option>${semPerfil.length ? `<optgroup label="Turma ${esc(turma.nome)}">${semPerfil.map((x) => `<option value="c:${x.id}"${!s.alunoId && x.id === s.classeId ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</optgroup>` : ""}${comPerfil.length ? `<optgroup label="Com adaptações guardadas">${comPerfil.map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</optgroup>` : ""}${!s.alunoId && s.classeId && !semPerfil.some((x) => x.id === s.classeId) ? `<option value="c:${s.classeId}" selected>${esc(s.quem)}</option>` : ""}</select></label>
+        <p class="dica">Escolha qualquer aluno e marque as adaptações que ele precisa, mesmo que nunca tenha sido adaptado antes. Quem tem adaptações guardadas já vem com elas marcadas.</p>
+        <p class="sub-tit">Atalhos (marcam as adaptações que costumam ajudar)</p>
         <div class="chips">${Object.entries(ATALHOS).map(([k, a]) => `<button class="chip" data-atalho="${k}" aria-pressed="${s.atalhos.includes(k)}">${esc(a.nome)}<small>${esc(a.cid)}</small></button>`).join("")}</div>
         <p class="dica">O atalho só marca o que costuma ajudar. Ajuste para o seu aluno: cada criança é de um jeito. O diagnóstico não fica salvo.</p>
+        <label class="op-sel"><span>Nome desta adaptação (opcional)</span><input type="text" id="adNome" value="${esc(ad.nome || "")}" maxlength="40" placeholder="Ex.: Grupo da leitura"></label>
+        <p class="dica">Para um grupo de alunos com as mesmas adaptações. Para um aluno só, não precisa.</p>
       </section>
+      <p class="passo-tit">2. Marque as adaptações <button class="botao claro so-celular" data-acao="ver-previa">${icone("olho")} Ver como fica</button></p>
       ${GRUPOS.map((g) => `<section class="cartao"><h3>${g.titulo}</h3>${g.campos.map((c) => campoAj(c, aj)).join("")}</section>`).join("")}
       <section class="cartao">
         <h3>Questões que entram</h3>
@@ -284,13 +293,20 @@ export function telaAdaptar(E, p, ad, s, m, turma) {
         ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}
       </section>
       <section class="cartao">
-        <h3>Guardar para usar de novo</h3>
+        <h3>Guardar no perfil do aluno <small class="dica">(opcional)</small></h3>
+        <p class="dica">Para a próxima prova dele já vir com estas adaptações marcadas.</p>
         ${perfil ? `<button class="botao claro" data-acao="perfil-atualizar">${icone("check")} Atualizar as adaptações de ${esc(nomeDo(perfil, turma))}</button><p class="dica">Ou guarde para outro aluno:</p>` : ""}
-        ${turma?.alunos.length ? `<label class="op-sel"><span>Aluno da turma ${esc(turma.nome)}</span><select id="alunoTurma"><option value="">Escolha o aluno</option>${turma.alunos.filter((a) => a.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((a) => `<option value="${a.id}">${esc(a.nome)}${E.alunos.some((x) => x.classeId === a.id) ? " (já tem)" : ""}</option>`).join("")}</select></label>
+        ${turma?.alunos.length ? `<label class="op-sel"><span>Aluno da turma ${esc(turma.nome)}</span><select id="alunoTurma"><option value="">Escolha o aluno</option>${turma.alunos.filter((a) => a.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((a) => `<option value="${a.id}"${a.id === s.classeId ? " selected" : ""}>${esc(a.nome)}${E.alunos.some((x) => x.classeId === a.id) ? " (já tem)" : ""}</option>`).join("")}</select></label>
         <p class="dica">Ou, se não for da turma, um apelido:</p>` : ""}
         <div class="salvar-perfil"><input type="text" id="apelidoNovo" placeholder="Apelido ou iniciais do aluno" maxlength="40" aria-label="Apelido do aluno"><button class="botao" data-acao="perfil-salvar">Guardar adaptações</button></div>
         <p class="dica">Fica só o aluno e as adaptações escolhidas, neste aparelho. Nenhum diagnóstico é salvo. No link da prova vai só o primeiro nome.</p>
       </section>
+      <section class="cartao salvar-adapt">
+        <h3>3. Pronto?</h3>
+        <p class="dica">Ao salvar, esta adaptação vira um item na lista, embaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}, e você pede a aprovação dela à direção (cada adaptada tem a sua).</p>
+        <button class="botao grande" data-acao="adapt-salvar">${icone("check")} Salvar adaptação</button>
+      </section>
+      ${ad.nova ? "" : painelAprovacao(E, alvo, abrirColar)}
     </div>
     <div class="previa-col">
       <div class="saidas">
@@ -406,7 +422,7 @@ export function telaAjustes(E, permanente) {
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, no ⋯ do Início) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do Início) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">
@@ -508,7 +524,7 @@ export function telaAprovacoes(E) {
     const pend = ultimas.filter((x) => x.status === "pendente").length;
     return `<section class="cartao">
       <h3>${esc(prof)} <small class="dica">${ultimas.length} prova${ultimas.length > 1 ? "s" : ""}${pend ? ` · ${pend} para ler` : ""}</small></h3>
-      <ul class="lista-aprov">${ultimas.map((x) => `<li><a href="#prova-pedido/${x.id}">${esc(x.prova.nome || x.prova.titulo || "Prova")}</a>
+      <ul class="lista-aprov">${ultimas.map((x) => `<li><a href="#prova-pedido/${x.id}">${esc(x.prova.nome || x.prova.titulo || "Prova")}${x.prova.adaptacao ? ` · adaptada${x.rot ? ` para ${esc(x.rot)}` : ""}` : ""}</a>
         <span class="selo-aprov selo-${x.status}">${SIT_DIR[x.status]}</span>
         <span class="dica">${x.ver > 1 ? `versão ${x.ver} · ` : ""}${dataHora(x.quando)}</span></li>`).join("")}</ul>
     </section>`;
@@ -540,10 +556,14 @@ export function telaPedido(E, ped) {
   return `
   <div class="topo-tela"><a class="voltar" href="#provas-aprovacoes">${icone("esq")} Aprovações</a>
     <button class="botao icone-so claro" data-acao="pedido-apagar" data-id="${ped.id}" aria-label="Tirar pedido">${icone("lixo")}</button></div>
-  <h1>${esc(ped.prova.nome || ped.prova.titulo || "Prova")}</h1>
+  <h1>${esc(ped.prova.nome || ped.prova.titulo || "Prova")}${ped.prova.adaptacao ? `<small class="sub-h1">Adaptada${ped.rot ? ` para ${esc(ped.rot)}` : ""}</small>` : ""}</h1>
   <p class="dica">${esc(ped.prof)} · ${ped.ver > 1 ? `versão ${ped.ver} · ` : ""}enviada ${dataHora(ped.quando)}</p>
   ${nova ? `<p class="adulto-alerta">Já existe uma versão mais nova desta prova. <a href="#prova-pedido/${nova.id}">Ver a versão ${nova.ver}</a></p>` : ""}
   ${anteriores.map((x) => `<p class="comentario"><b>Na versão ${x.ver} você pediu:</b> ${esc(x.comentario)}</p>`).join("")}
+  ${ped.prova.adaptacao ? `<section class="cartao"><h3>Adaptações</h3><p>${esc(resumoAj(ped.prova.adaptacao.aj))}</p>
+    ${ped.prova.adaptacao.aj.orientacoes.length ? `<p class="dica">Orientações para quem aplica: ${ped.prova.adaptacao.aj.orientacoes.map((k) => esc(ORIENTACOES[k])).join(" ")}</p>` : ""}
+    <p class="dica">Abaixo, a prova como o aluno recebe. Depois, as questões com o gabarito.</p></section>
+    <div class="previa-col"><div class="previa" id="previaPedido"></div></div>` : ""}
   ${provaLeitura(ped.prova)}
   <section class="cartao decisao">
     ${ped.status === "pendente" ? `<h3>Sua resposta</h3>

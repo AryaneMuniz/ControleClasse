@@ -124,7 +124,12 @@ body[data-area=provas] main a.botao.claro { color: var(--azul); }
 
 /* ---------- Adaptar ---------- */
 .adaptar { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 20px; align-items: start; }
-@media (max-width: 900px) { .adaptar { grid-template-columns: 1fr; } .previa-col { order: -1; } }
+@media (max-width: 900px) { .adaptar { grid-template-columns: 1fr; } }   /* no celular: primeiro para quem e o quê, depois a prévia */
+.so-celular { display: none; }
+@media (max-width: 900px) { .so-celular { display: inline-flex; } }
+.passo-tit { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 700; margin: 6px 2px; }
+.passo-tit .botao { padding: 6px 12px; min-height: 36px; font-size: 14px; }
+.adaptadas-tit { flex-basis: 100%; margin: 12px 0 0; font-weight: 700; font-size: 14px; }
 .op { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; cursor: pointer; }
 .op-sel { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
 .op-sel select { width: auto; min-width: 130px; }

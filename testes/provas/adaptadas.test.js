@@ -22,3 +22,44 @@ test("lista que já existe não muda (várias adaptações da mesma prova)", () 
   assert.equal(E.provas[0].adaptadas.length, 2);
   assert.equal(E.provas[0].adaptadas[1].alunoId, "b");
 });
+
+import { alvoAprov, assinatura, aplicarDevolutiva, situacao, provaParaPedido, limparPedido } from "../../js/provas/aprovacao.js";
+
+const q = (id, e) => ({ id, tipo: "aberta", enunciado: e, imagens: [], linhas: 3 });
+const prova = () => ({ id: "p9", nome: "Prova Teste", questoes: [q("q1", "Um"), q("q2", "Dois"), q("q3", "Três")], meta: {}, instrucoes: [] });
+
+test("cada adaptada tem aprovação própria, separada da original", () => {
+  const p = prova();
+  const ad = { id: "a9", aj: { letra: 18, questoes: ["q1", "q3"] } };
+  const alvo = alvoAprov(p, ad);
+  assert.equal(alvo.id, "a9");
+  assert.deepEqual(alvo.questoes.map((x) => x.id), ["q1", "q3"]);
+  alvo.aprovacao ||= { historico: [{ id: "x1", status: "aguardando" }], pedidoId: "x1", status: "aguardando" };
+  assert.equal(ad.aprovacao.status, "aguardando");
+  assert.equal(p.aprovacao, undefined);
+  assert.equal(aplicarDevolutiva(alvo, { id: "x1", st: "aprovada", c: "" }), "aprovada");
+  assert.equal(ad.aprovacao.status, "aprovada");
+});
+
+test("mudar a adaptação ou a prova muda a assinatura da adaptada", () => {
+  const p = prova();
+  const ad = { id: "a9", aj: { letra: 18 } };
+  const a1 = assinatura(alvoAprov(p, ad));
+  ad.aj.letra = 20;
+  const a2 = assinatura(alvoAprov(p, ad));
+  assert.notEqual(a1, a2);
+  p.questoes[0].enunciado = "Um corrigido";
+  assert.notEqual(assinatura(alvoAprov(p, ad)), a2);
+  assert.notEqual(assinatura(p), assinatura(alvoAprov(p, ad)));
+});
+
+test("o pedido da adaptada leva só adaptações conhecidas", () => {
+  const p = prova();
+  const alvo = alvoAprov(p, { id: "a9", aj: { letra: 18, invasor: "<x>", orientacoes: ["ledor", "nada"] } });
+  const ped = limparPedido({ t: "aprov", id: "pd1", pid: "a9", ver: 1, rot: "Ana", prova: provaParaPedido(alvo) });
+  assert.equal(ped.rot, "Ana");
+  assert.equal(ped.prova.adaptacao.aj.letra, 18);
+  assert.equal(ped.prova.adaptacao.aj.invasor, undefined);
+  assert.deepEqual(ped.prova.adaptacao.aj.orientacoes, ["ledor"]);
+  assert.equal(situacao(alvo), null);
+});

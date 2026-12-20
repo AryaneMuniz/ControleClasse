@@ -9,6 +9,8 @@
 // 3. Professora: abre o #d=... -> a prova mostra "Aprovada" ou "Alterações pedidas".
 // Sem servidor não dá para provar quem aprovou: o painel da direção é o registro oficial.
 
+import { PADRAO, ORIENTACOES } from "./adaptacoes.js";
+
 const str = (v, max) => String(v ?? "").slice(0, max);
 const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const inteiro = (v, min, max, padrao) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : padrao; };
@@ -16,9 +18,32 @@ const ID = /^[A-Za-z0-9]{1,40}$/;
 const imagem = (i) => (typeof i?.src === "string" && i.src.length < 400000 && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(i.src)
   ? { tipo: i.src.slice(5, i.src.indexOf(";")), src: i.src, desc: str(i.desc, 300) } : null);
 
-// Só o que importa para conferir a prova (nada de perfis, alunos, aj).
+// Adaptações que vão para a direção ver (só os campos conhecidos, do tipo certo).
+export function limparAj(aj) {
+  const r = {};
+  for (const [k, v] of Object.entries(PADRAO)) {
+    if (k === "questoes") r[k] = null;
+    else if (k === "orientacoes") r[k] = lista(aj?.orientacoes, 20).filter((x) => x in ORIENTACOES);
+    else r[k] = typeof aj?.[k] === typeof v ? aj[k] : v;
+  }
+  return r;
+}
+
+// Uma adaptação vista como "prova para aprovar": as questões que entram, as adaptações
+// e a aprovação PRÓPRIA dela (ad.aprovacao). Assim cada adaptada pede a sua.
+export function alvoAprov(p, ad) {
+  if (!ad) return p;
+  const aj = { ...structuredClone(PADRAO), ...(ad.aj || {}) };
+  const questoes = aj.questoes ? p.questoes.filter((q) => aj.questoes.includes(q.id)) : p.questoes;
+  const o = { ...p, id: ad.id, provaId: p.id, questoes, adaptacao: { aj: limparAj(aj) } };
+  Object.defineProperty(o, "aprovacao", { get: () => ad.aprovacao, set: (v) => { ad.aprovacao = v; }, enumerable: true, configurable: true });
+  return o;
+}
+
+// Só o que importa para conferir a prova (nada de perfis nem alunos; na adaptada, as adaptações).
 export function provaParaPedido(p) {
   return {
+    ...(p.adaptacao ? { adaptacao: { aj: limparAj(p.adaptacao.aj) } } : {}),
     nome: p.nome || "", titulo: p.titulo || "", instrucoes: p.instrucoes || [], meta: { disciplina: p.meta?.disciplina || "", serie: p.meta?.serie || "", periodo: p.meta?.periodo || "" },
     questoes: p.questoes.map((q) => ({
       tipo: q.tipo, enunciado: q.enunciado || "", valor: q.valor || "", linhas: q.linhas ?? 3,
@@ -50,6 +75,7 @@ export function limparProva(p) {
     };
   };
   return {
+    ...(p?.adaptacao ? { adaptacao: { aj: limparAj(p.adaptacao.aj) } } : {}),
     nome: str(p?.nome, 200), titulo: str(p?.titulo, 300), instrucoes: lista(p?.instrucoes, 30).map((x) => str(x, 1000)),
     meta: { disciplina: str(p?.meta?.disciplina, 100), serie: str(p?.meta?.serie, 100), periodo: str(p?.meta?.periodo, 100) },
     questoes: lista(p?.questoes, 100).map(q),
@@ -61,7 +87,7 @@ export const emailValido = (v) => { const e = str(v, 120).trim(); return /^[^\s@
 // Pedido que chega no navegador da diretora.
 export function limparPedido(d) {
   if (!d || d.t !== "aprov" || !ID.test(d.id) || !ID.test(d.pid)) throw new Error("pedido inválido");
-  return { id: d.id, pid: d.pid, ver: inteiro(d.ver, 1, 999, 1), prof: str(d.prof, 60) || "Professora", email: emailValido(d.email), quando: inteiro(d.quando, 0, 9e15, 0), prova: limparProva(d.prova) };
+  return { id: d.id, pid: d.pid, ver: inteiro(d.ver, 1, 999, 1), rot: str(d.rot, 60), prof: str(d.prof, 60) || "Professora", email: emailValido(d.email), quando: inteiro(d.quando, 0, 9e15, 0), prova: limparProva(d.prova) };
 }
 
 // Devolutiva que chega no app da professora.
