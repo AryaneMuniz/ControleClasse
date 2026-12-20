@@ -358,7 +358,8 @@ async function responderPedido(ped, st, botao) {
     const dev = { v: 1, t: "dev", id: ped.id, pid: ped.pid, ver: ped.ver, st, c, quando: Date.now() };
     const link = `${endereco()}#d=${await codificar(dev)}`;
     const nome = ped.prova.nome || ped.prova.titulo || "Prova";
-    const texto = `Prova "${nome}": ${st === "aprovada" ? "APROVADA" : "precisa de alterações"}.${c ? `\n\n${c}` : ""}\n\nAbra no app para ver:`;
+    const texto = `Prova "${nome}": ${st === "aprovada" ? "APROVADA" : "precisa de alterações"}.${c ? `\n\n${c}` : ""}`
+      + `\n\nPara registrar no app: copie o link abaixo, abra o Controle de Classe e, na prova, toque em "Colar a resposta da direção".\n\nLink:`;
     const ok = ped.email ? await enviarEmail(ped.email, `Prova ${st === "aprovada" ? "aprovada" : "com alterações"}: ${nome}`, texto, link)
       : await compartilhar(`Resposta da direção: ${nome}`, texto, link);
     if (!ok) return;
