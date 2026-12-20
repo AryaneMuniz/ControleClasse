@@ -68,12 +68,3 @@ test("e-mail válido", () => {
   assert.equal(emailValido("sem arroba"), "");
   assert.equal(emailValido('a"@b.com'), "");
 });
-
-test("codigoDoLink acha o #d= no link, no e-mail inteiro e no link protegido do Outlook", async () => {
-  const { codigoDoLink } = await import("../../js/provas/aprovacao.js");
-  assert.equal(codigoDoLink("https://x.github.io/ControleClasse/#d=AbC_-123", "d"), "AbC_-123");
-  assert.equal(codigoDoLink("Prova APROVADA.\n\nAbra no app para ver:\nhttps://x/#d=Zz9 \nobrigada", "d"), "Zz9");
-  assert.equal(codigoDoLink("https://nam.safelinks.protection.outlook.com/?url=https%3A%2F%2Fx%2F%23d%3DQq_1&data=05", "d"), "Qq_1");
-  assert.equal(codigoDoLink("https://x/#a=Qq", "d"), "");
-  assert.equal(codigoDoLink("", "d"), "");
-});

@@ -110,10 +110,6 @@ function painelAprovacao(E, p) {
   const pedir = `${E.emailDirecao ? `<button class="botao" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${a ? "Enviar de novo" : "Pedir aprovação"} por e-mail</button>` : ""}
     <button class="botao${E.emailDirecao ? " claro" : ""}" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("copia")} ${E.emailDirecao ? "Por WhatsApp" : a ? "Enviar de novo para aprovação" : "Pedir aprovação"}</button>`;
   const marcar = a?.status === "aguardando" ? `<details class="passo"><summary>A direção respondeu por e-mail? Marque aqui</summary>
-      <p class="dica">Se o e-mail dela veio com um link, copie o link (ou o e-mail inteiro) e cole aqui:</p>
-      <textarea id="colarDevolutiva" rows="2" aria-label="Link da resposta da direção" placeholder="Cole aqui o link da resposta da direção"></textarea>
-      <div class="linha-bts"><button class="botao" data-acao="devolutiva-colar">${icone("check")} Ler a resposta</button></div>
-      <p class="dica">Ela respondeu só por escrito? Marque você mesma:</p>
       <textarea id="comentarioManual" rows="2" placeholder="O que a direção pediu (se pediu alterações)"></textarea>
       <div class="linha-bts"><button class="botao claro" data-acao="marcar-aprovada" data-id="${p.id}">Foi aprovada</button><button class="botao claro" data-acao="marcar-alterar" data-id="${p.id}">Pediu alterações</button></div></details>` : "";
   return `<section class="cartao aprov aprov-${a?.status || "nada"}">

@@ -8,7 +8,7 @@ import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
 import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
-import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink } from "./aprovacao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
 import { papelHtml } from "./papel.js";
 import { telaInicio, telaEditar, telaAdaptar, telaPerfis, telaAjustes, telaRecebidas, telaResultado, telaAprovacoes, telaPedido } from "./telas.js";
@@ -501,11 +501,6 @@ document.addEventListener("click", async (e) => {
       if (!ped || !(await confirmar("Tirar este pedido do seu painel?", "Tirar"))) return;
       E.aprovacoes = E.aprovacoes.filter((x) => x !== ped); guardar(true);
       location.hash = "#provas-aprovacoes"; return desenhar();
-    }
-    case "devolutiva-colar": {
-      const cod = codigoDoLink(document.getElementById("colarDevolutiva")?.value, "d");
-      if (!cod) { avisar("Não achei o link da direção no que foi colado. Copie o link que veio no e-mail dela."); return; }
-      return receberDevolutiva(cod);
     }
     case "resp-colar": {
       const cod = codigoDaResposta(document.getElementById("colarResp")?.value);
