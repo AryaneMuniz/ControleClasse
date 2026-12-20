@@ -26,6 +26,7 @@ let mp = { modelo: "", para: "turma" };
 const fdsOk = new Set();                    // fins de semana em que a professora quis fazer chamada
 const abertosDias = new Set();
 const abertosHist = new Set();              // dias abertos no Histórico
+let histF = { dia: "", aluno: "", mes: "", tipo: "marcas" }; // filtros do Histórico
 let histMeses = 2;                          // quantos meses o Histórico mostra              // dias anteriores abertos em "Ficaram sem mandar"
 const diaDo = (el) => el.closest("[data-dia]")?.dataset.dia || dia;   // cartão de outro dia ou o dia da tela
 const abertos = new Set();                  // partes dos Ajustes abertas     // Mensagem pronta escolhida em Mensagens
@@ -68,7 +69,7 @@ function desenhar() {
     tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca, fdsOk.has(dia)) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp, abertosDias) :
     tela === "ajustes" ? telaAjustes(E, abertos) :
-    tela === "historico" ? telaHistorico(E, t, abertosHist, histMeses) :
+    tela === "historico" ? telaHistorico(E, t, abertosHist, histMeses, { ...histF, hoje: hojeISO() }) :
     telaTurma(E, t);
   document.querySelectorAll(".msg textarea, .geral textarea, .pronta textarea, .modelo textarea").forEach(crescer);
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
@@ -198,6 +199,22 @@ const acoes = {
   abrirChamada(b) { dia = b.dataset.dia; calMes = null; location.hash = "#chamada"; scrollTo(0, 0); },
   abrirMensagens(b) { dia = b.dataset.dia; location.hash = "#mensagens"; scrollTo(0, 0); },
   histMais() { histMeses += 3; desenhar(); },
+  histDia(b) {
+    const d = b.dataset.dia;
+    histF.dia = histF.dia === d && b.closest(".calendario") ? "" : d;   // tocar de novo no mesmo dia limpa
+    histF.mes = d.slice(0, 7);
+    desenhar();
+    const r = document.querySelector(".hist-resultado");
+    if (histF.dia && r && r.getBoundingClientRect().top > innerHeight - 200) r.scrollIntoView({ behavior: "smooth", block: "start" });
+  },
+  histLimparDia() { histF.dia = ""; desenhar(); },
+  histTipo(b) { histF.tipo = b.dataset.tipo; desenhar(); },
+  histCalMes(b) {
+    const [a, m] = (histF.mes || (histF.dia || hojeISO()).slice(0, 7)).split("-").map(Number);
+    const d = new Date(a, m - 1 + Number(b.dataset.n), 1);
+    histF.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    desenhar();
+  },
   async excluirChamada(b) {
     const d = b.dataset.dia;
     const [, m, dd] = d.split("-");
@@ -363,6 +380,7 @@ app.addEventListener("change", (e) => {
   if (!naChamada()) return;
   const el = e.target;
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
+  if (el.id === "histAluno") { histF.aluno = el.value; histF.dia = ""; histF.tipo = "marcas"; desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
   if (el.dataset.aj) {
     E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : /^(lembrarBackup|inicioLetivo|avisoSeguidas)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
@@ -468,6 +486,7 @@ function atualizarSeletor() {
 
 document.getElementById("turmaSel").addEventListener("change", (e) => {
   E.turmaAtual = e.target.value;
+  histF = { dia: "", aluno: "", mes: "", tipo: "marcas" };
   guardar(); desenhar();
 });
 

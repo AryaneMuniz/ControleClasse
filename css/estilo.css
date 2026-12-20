@@ -461,3 +461,26 @@ li.hist-dia.sem > span { opacity: .65; }
 .hist-obs { margin: 0 0 8px; padding-left: 20px; }
 .hist-obs li { margin: 3px 0; }
 .hist-corpo .acoes { margin-top: 8px; }
+
+/* Histórico: filtro por aluno e calendário */
+.hist-filtros { margin: 14px 0 6px; }
+.hist-filtros label { display: block; font-weight: 700; margin-bottom: 6px; }
+.hist-filtros select { width: 100%; max-width: 420px; }
+.hist-cal .cal-grade button { position: relative; }
+.hist-cal .cal-grade button.atual { border-color: var(--tinta); box-shadow: 0 0 0 2px var(--tinta); }
+.cal-grade button.feito.al-falta { background: var(--margem); color: #fff; }
+.cal-grade button.feito.al-obs::after { content: ""; position: absolute; bottom: 4px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: var(--margem); box-shadow: 0 0 0 1.5px var(--folha); }
+.hist-resultado { scroll-margin-top: calc(var(--topo) + 70px); }
+.hist-resultado > .hist-mes:first-child { margin-top: 18px; }
+.hist-nada { border: 1.5px dashed var(--borda); border-radius: 12px; padding: 12px 14px; }
+.hist-nada p { margin: 0 0 10px; }
+.hist-tipos { flex-wrap: wrap; margin: 6px 0 4px; }
+.chip[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: var(--folha); }
+.hist-al-mes { font-size: 15px; margin: 16px 0 6px; color: var(--apagado); }
+.hist-al { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.hist-al button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; border: 1.5px solid var(--borda); border-radius: 12px; background: var(--folha); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hist-al b { flex: none; }
+.hist-al span { text-align: right; font-size: 14px; }
+.hist-al li.falta span { color: var(--margem); font-weight: 700; }
+.hist-al li.obs span { font-weight: 700; }
+.hist-alunos li.al-destaque { background: var(--marca); border-radius: 8px; padding-inline: 8px; margin-inline: -8px; }

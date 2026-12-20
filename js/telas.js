@@ -62,8 +62,10 @@ function opcoesObs(E, o) {
 }
 
 // Calendário do mês: dias com chamada marcados; toque para abrir o dia.
+// op: acao/acaoMes (botões), marca(iso) => classe extra (ex.: situação do aluno filtrado), dica, classe.
 const MESES_NOME = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-function calendario(E, t, dia, hoje, mes) {
+function calendario(E, t, dia, hoje, mes, op = {}) {
+  const { acao = "irDia", acaoMes = "calMes", marca = () => "", dica = null, classe = "" } = op;
   const [a, m] = mes.split("-").map(Number);
   const feitos = new Set(diasComChamada(E, t.id));
   const primeiro = new Date(a, m - 1, 1).getDay();
@@ -73,20 +75,20 @@ function calendario(E, t, dia, hoje, mes) {
   for (let d = 1; d <= total; d++) {
     const iso = `${mes}-${String(d).padStart(2, "0")}`;
     const sem = E.chamadas[t.id]?.[iso]?.semAula;
-    const cls = [feitos.has(iso) && "feito", !feitos.has(iso) && (sem || fimDeSemana(iso)) && "sem-aula", iso === dia && "atual", iso === hoje && "hoje"].filter(Boolean).join(" ");
+    const cls = [feitos.has(iso) && "feito", !feitos.has(iso) && (sem || fimDeSemana(iso)) && "sem-aula", iso === dia && "atual", iso === hoje && "hoje", feitos.has(iso) && marca(iso)].filter(Boolean).join(" ");
     casas.push(iso > hoje ? `<span class="futuro">${d}</span>`
-      : `<button class="${cls}" data-acao="irDia" data-dia="${iso}" aria-label="${dataBR(iso)}${feitos.has(iso) ? ", tem chamada" : ""}">${d}</button>`);
+      : `<button class="${cls}" data-acao="${acao}" data-dia="${iso}" aria-label="${dataBR(iso)}${feitos.has(iso) ? `, ${marca(iso) === "al-falta" ? "faltou" : marca(iso) === "al-obs" ? "com observação" : "com chamada"}` : ""}"${iso === dia ? ' aria-current="date"' : ""}>${d}</button>`);
   }
   const noMes = [...feitos].filter((d) => d.startsWith(mes)).length;
   return `
-    <div class="calendario">
+    <div class="calendario${classe ? ` ${classe}` : ""}">
       <div class="cal-topo">
-        <button class="icone-cal" data-acao="calMes" data-n="-1" aria-label="Mês anterior">${icone("esq")}</button>
+        <button class="icone-cal" data-acao="${acaoMes}" data-n="-1" aria-label="Mês anterior">${icone("esq")}</button>
         <strong>${MESES_NOME[m - 1]} de ${a}</strong>
-        <button class="icone-cal" data-acao="calMes" data-n="1" aria-label="Próximo mês"${mes >= hoje.slice(0, 7) ? " disabled" : ""}>${icone("dir")}</button>
+        <button class="icone-cal" data-acao="${acaoMes}" data-n="1" aria-label="Próximo mês"${mes >= hoje.slice(0, 7) ? " disabled" : ""}>${icone("dir")}</button>
       </div>
       <div class="cal-grade">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<span class="cal-sem">${x}</span>`).join("")}${casas.join("")}</div>
-      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Azul: dia com chamada. Apagado: fim de semana ou dia sem chamada. Toque em um dia para abrir.</p>
+      <p class="dica">${dica ?? `${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Azul: dia com chamada. Apagado: fim de semana ou dia sem chamada. Toque em um dia para abrir.`}</p>
     </div>`;
 }
 
@@ -162,18 +164,23 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
 }
 
 // ---------- Histórico de chamadas ----------
-// Todos os dias com chamada (e os marcados "não teve chamada"), do mais novo ao mais velho,
-// separados por mês. Cada dia abre e mostra quem faltou e as observações.
-export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
+// Todos os dias com chamada (e os marcados "sem chamada"), do mais novo ao mais antigo, por mês.
+// Filtros (f): dia (abre só aquele dia), aluno (só os dias dele), mes (do calendário), tipo (faltas/observações).
+export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f = {}) {
+  const hoje = f.hoje;
   const dias = E.chamadas[t.id] || {};
   const lista = Object.keys(dias).filter((d) => teveChamada(dias[d]) || dias[d].semAula).sort().reverse();
   const meses = [...new Set(lista.map((d) => d.slice(0, 7)))];
   const visiveis = meses.slice(0, mesesMostrar);
-  const nome = (id) => t.alunos.find((a) => a.id === id);
+  const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const nomeMes = (m) => { const [a, n] = m.split("-").map(Number); return `${MES[n - 1]} de ${a}`; };
+  const alunoF = f.aluno ? t.alunos.find((a) => a.id === f.aluno) : null;
+  // situação do aluno filtrado num dia (null se ele não estava na turma nesse dia)
+  const sitDe = (d) => (alunoF && teveChamada(dias[d]) && dias[d].r?.[alunoF.id] ? situacao(efetivos(E, dias[d].r)[alunoF.id]) : null);
   const umDia = (d) => {
     const c = dias[d];
     if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Sem chamada</span></span>
-      <button class="chip" data-acao="excluirChamada" data-dia="${d}" aria-label="Tirar este dia do histórico">${icone("lixo")}</button></li>`;
+      <button class="chip" data-acao="excluirChamada" data-dia="${d}" aria-label="Remover este dia do histórico">${icone("lixo")}</button></li>`;
     const regs = efetivos(E, c.r);
     // quem estava na turma naquele dia: os ativos e quem tem registro (mesmo que tenha saído depois)
     const alunos = t.alunos.filter((a) => a.ativo !== false || c.r[a.id]).sort(porNome);
@@ -182,12 +189,12 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
     const obs = alunos.map((a) => ({ a, s: situacao(regs[a.id]) })).filter((x) => x.s.tipo === "obs");
     const envios = c.mApagadas ? [] : paraMandar(alunos, regs, c.faltas);
     const mandadas = envios.filter((x) => c.m?.[x.aluno.id]?.env).length;
-    return `<li><details class="hist-dia" data-hist="${d}"${abertosHist.has(d) ? " open" : ""}>
+    return `<li><details class="hist-dia" data-hist="${d}"${abertosHist.has(d) || d === f.dia ? " open" : ""}>
       <summary><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b>
         <span class="dica">${rs.presentes} de ${rs.total} presentes${obs.length ? ` · ${obs.length} observaç${obs.length === 1 ? "ão" : "ões"}` : ""}</span></span></summary>
       <div class="hist-corpo">
-        <p class="dica">${faltas.length ? `Faltaram ${faltas.length}` : "Ninguém faltou"} · ${obs.length ? `${obs.length} com observação` : "nenhuma observação"}</p>
-        <ol class="hist-alunos">${alunos.map((a) => { const s = situacao(regs[a.id]); return `<li class="${s.tipo}">
+        <p class="dica">${faltas.length ? `${faltas.length} falta${faltas.length === 1 ? "" : "s"}` : "Nenhuma falta"} · ${obs.length ? `${obs.length} com observação` : "nenhuma observação"}</p>
+        <ol class="hist-alunos">${alunos.map((a) => { const s = situacao(regs[a.id]); return `<li class="${s.tipo}${alunoF && a.id === alunoF.id ? " al-destaque" : ""}">
           <a href="#aluno-${a.id}">${esc(a.nome)}</a>
           <span class="hist-sit">${s.tipo === "falta" ? "Faltou" : s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "Presente"}</span></li>`; }).join("")}</ol>
         <p class="dica">${c.mApagadas ? "Mensagens deste dia apagadas." : envios.length ? `Mensagens: ${mandadas} de ${envios.length} enviadas.` : "Sem mensagens para enviar."}</p>
@@ -197,21 +204,58 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
           <button class="botao claro perigo-texto" data-acao="excluirChamada" data-dia="${d}">${icone("lixo")} Excluir esta chamada</button></div>
       </div></details></li>`;
   };
-  const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+  // ----- filtros: aluno + calendário -----
+  const alunosSel = t.alunos.filter((a) => a.ativo !== false || lista.some((d) => dias[d].r?.[a.id])).sort(porNome);
+  const marca = (iso) => { const s = sitDe(iso); return !s ? "" : s.tipo === "falta" ? "al-falta" : s.tipo === "obs" ? "al-obs" : ""; };
+  const mesCal = f.mes || (f.dia || hoje).slice(0, 7);
+  const filtros = lista.length ? `<div class="hist-filtros">
+      <label for="histAluno">Aluno</label>
+      <select id="histAluno"><option value="">Todos os alunos</option>${alunosSel.map((a) => `<option value="${a.id}"${a.id === f.aluno ? " selected" : ""}>${esc(a.nome)}${a.ativo === false ? " (saiu da turma)" : ""}</option>`).join("")}</select>
+      ${calendario(E, t, f.dia || "", hoje, mesCal, { acao: "histDia", acaoMes: "histCalMes", marca, classe: "hist-cal",
+        dica: alunoF ? "Vermelho: faltou. Ponto: observação. Azul: presente. Toque em um dia para ver a chamada." : "Azul: dia com chamada. Toque em um dia para ver a chamada." })}
+    </div>` : "";
+
+  // ----- resultado -----
+  let corpo;
+  if (!lista.length) corpo = `<p class="vazio">Nenhuma chamada registrada.</p>`;
+  else if (f.dia) {
+    const c = dias[f.dia];
+    const tem = c && (teveChamada(c) || c.semAula);
+    corpo = `<div class="hist-mes"><h2>${maiuscula(diaSemana(f.dia))}, ${dataBR(f.dia)}</h2><button class="chip" data-acao="histLimparDia">${alunoF ? `Todos os dias de ${esc(alunoF.nome.split(" ")[0])}` : "Todos os dias"}</button></div>
+      ${tem ? `<ul class="hist-lista">${umDia(f.dia)}</ul>` : `<div class="hist-nada"><p class="dica">Nenhuma chamada registrada neste dia.</p>
+        ${f.dia <= hoje && !fimDeSemana(f.dia) ? `<button class="botao claro" data-acao="abrirChamada" data-dia="${f.dia}">${icone("editar")} Fazer a chamada deste dia</button>` : ""}</div>`}`;
+  } else if (alunoF) {
+    const regs = lista.map((d) => ({ d, s: sitDe(d) })).filter((x) => x.s);
+    const nF = regs.filter((x) => x.s.tipo === "falta").length;
+    const nO = regs.filter((x) => x.s.tipo === "obs").length;
+    const tipo = f.tipo || "marcas";
+    const vis = regs.filter((x) => tipo === "todos" || (tipo === "marcas" ? x.s.tipo !== "ok" : x.s.tipo === tipo));
+    const OPC = [["marcas", "Faltas e observações"], ["falta", `Faltas (${nF})`], ["obs", `Observações (${nO})`], ["todos", "Todos os dias"]];
+    const porMes = [...new Set(vis.map((x) => x.d.slice(0, 7)))];
+    corpo = `<div class="hist-mes"><h2>${esc(alunoF.nome)}</h2><a class="chip" href="#aluno-${alunoF.id}">Ficha completa</a></div>
+      <p class="dica">${regs.length} chamada${regs.length === 1 ? "" : "s"} · ${nF} falta${nF === 1 ? "" : "s"} · ${nO} observaç${nO === 1 ? "ão" : "ões"}</p>
+      <div class="linha-chips hist-tipos" role="group" aria-label="Mostrar">${OPC.map(([k, r]) => `<button class="chip" data-acao="histTipo" data-tipo="${k}" aria-pressed="${k === tipo}">${r}</button>`).join("")}</div>
+      ${vis.length ? porMes.map((m) => `<h3 class="hist-al-mes">${nomeMes(m)}</h3><ul class="hist-al">${vis.filter((x) => x.d.startsWith(m)).map(({ d, s }) => `<li class="${s.tipo}"><button data-acao="histDia" data-dia="${d}">
+          <b>${maiuscula(diaSemana(d)).slice(0, 3)}, ${dataBR(d).slice(0, 5)}</b>
+          <span>${s.tipo === "falta" ? "Faltou" : s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "Presente"}</span></button></li>`).join("")}</ul>`).join("")
+        : `<p class="vazio">${tipo === "falta" ? "Nenhuma falta." : tipo === "obs" ? "Nenhuma observação." : tipo === "marcas" ? "Nenhuma falta ou observação." : "Nenhuma chamada."}</p>`}`;
+  } else {
+    corpo = visiveis.map((m) => {
+      const doMes = lista.filter((d) => d.startsWith(m));
+      const comCh = doMes.filter((d) => teveChamada(dias[d])).length;
+      return `<div class="hist-mes"><h2>${nomeMes(m)} <small class="dica">${comCh} chamada${comCh === 1 ? "" : "s"}</small></h2>
+        ${comCh ? `<button class="chip" data-acao="baixarDiarioMes" data-mes="${m}">${icone("baixar")} Diário do mês</button>` : ""}</div>
+        <ul class="hist-lista">${doMes.map(umDia).join("")}</ul>`;
+    }).join("") + (meses.length > visiveis.length ? `<div class="acoes"><button class="botao claro" data-acao="histMais">Ver meses anteriores (${meses.length - visiveis.length})</button></div>` : "");
+  }
   return `
   <section class="folha historico">
     <div class="topo-hist"><a class="chip" href="#chamada">${icone("esq")} Chamada</a></div>
     <h1>Histórico de chamadas</h1>
-    <p class="dica">Turma ${esc(t.nome)}. Toque em um dia para ver faltas e observações.</p>
-    ${!lista.length ? `<p class="vazio">Nenhuma chamada ainda.</p>` : visiveis.map((m) => {
-      const [a, n] = m.split("-").map(Number);
-      const doMes = lista.filter((d) => d.startsWith(m));
-      const comCh = doMes.filter((d) => teveChamada(dias[d])).length;
-      return `<div class="hist-mes"><h2>${MES[n - 1]} de ${a} <small class="dica">${comCh} chamada${comCh === 1 ? "" : "s"}</small></h2>
-        ${comCh ? `<button class="chip" data-acao="baixarDiarioMes" data-mes="${m}">${icone("baixar")} Diário do mês</button>` : ""}</div>
-        <ul class="hist-lista">${doMes.map(umDia).join("")}</ul>`;
-    }).join("")}
-    ${meses.length > visiveis.length ? `<div class="acoes"><button class="botao claro" data-acao="histMais">Ver meses anteriores (${meses.length - visiveis.length})</button></div>` : ""}
+    <p class="dica">Turma ${esc(t.nome)}. Filtre por aluno ou toque em um dia do calendário.</p>
+    ${filtros}
+    <div class="hist-resultado">${corpo}</div>
   </section>`;
 }
 
