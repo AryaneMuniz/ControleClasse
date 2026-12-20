@@ -54,7 +54,7 @@ export function gerarDocx(m, { escola = "", professora = "", disciplina = "", se
     `<w:p><w:pPr>${junto ? "<w:keepNext/>" : ""}${caixa && borda ? borda : extra}<w:spacing w:before="${antes}" w:after="${depois}"/>${recuo ? `<w:ind w:left="${recuo}"/>` : ""}${alinhar ? `<w:jc w:val="${alinhar}"/>` : ""}</w:pPr>${conteudo}</w:p>`;
   const quebraPagina = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
   // parágrafo fininho (3 pt): separa sem gastar uma linha inteira
-  const fino = (borda = "") => `<w:p><w:pPr>${borda}<w:spacing w:before="0" w:after="0" w:line="60" w:lineRule="exact"/></w:pPr></w:p>`;
+  const fino = (borda = "", alto = 60) => `<w:p><w:pPr>${borda}<w:spacing w:before="0" w:after="0" w:line="${alto}" w:lineRule="exact"/></w:pPr></w:p>`;
 
   function imagem(img, maxCm = aj.imagensMaiores ? 12 : 7, maxAltCm = 0, cinza = false) {
     const n = imagens.length + 1;
@@ -97,7 +97,7 @@ export function gerarDocx(m, { escola = "", professora = "", disciplina = "", se
     if (ip > 0) corpo.push(quebraPagina);
     for (const q of pagina) {
       const bloco = [];
-      q.linhas.forEach((l, k) => bloco.push(par((k === 0 ? run(`${q.numero}. `, { b: true }) : "") + runs(l) + (k === q.linhas.length - 1 && q.valor ? run(`  (${q.valor})`, { tam: Math.max(18, meio - 6) }) : ""), { caixa: true, antes: k === 0 && !aj.bordaQuestao ? 160 : 0, depois: 60 })));
+      q.linhas.forEach((l, k) => bloco.push(par((k === 0 ? run(`${q.numero}. `, { b: true }) : "") + runs(l) + (k === q.linhas.length - 1 && q.valor ? run(`  (${q.valor})`, { tam: Math.max(18, meio - 6) }) : ""), { caixa: true, antes: k === 0 && !aj.bordaQuestao ? 320 : 0, depois: 60 })));   // 16 pt entre as questões
       for (const img of q.imagens) bloco.push(par(imagem(img), { caixa: true, alinhar: "center" }));
       const lado = compacto && !aj.caixasMarcar && !aj.coresOpcoes ? porLinha(q, aj.letra) : 1;
       if (lado > 1) {                                  // alternativas curtas lado a lado
@@ -105,11 +105,11 @@ export function gerarDocx(m, { escola = "", professora = "", disciplina = "", se
         const tabs = `<w:tabs>${Array.from({ length: lado - 1 }, (_, k) => `<w:tab w:val="left" w:pos="${360 + col * (k + 1)}"/>`).join("")}</w:tabs>`;
         for (let i = 0; i < q.alternativas.length; i += lado) {
           const linha = q.alternativas.slice(i, i + lado).map((a) => run("(   )  ") + run(`${aj.caixaAlta ? a.letra.toUpperCase() : a.letra}) `, { b: true }) + a.linhas.map(runs).join(run(" "))).join("<w:r><w:tab/></w:r>");
-          bloco.push(par(linha, { caixa: true, recuo: 360, depois: 40, extra: tabs }));
+          bloco.push(par(linha, { caixa: true, recuo: 360, depois: 80, extra: tabs }));
         }
       } else for (const a of q.alternativas) {
         const marca = (a.cor ? run(a.cor.simbolo + " ", { tam: meio + 10, cor: a.cor.hex }) : "") + (aj.caixasMarcar ? run("☐  ", { tam: meio + 10 }) : run("(   )  "));
-        bloco.push(par(marca + run(`${aj.caixaAlta ? a.letra.toUpperCase() : a.letra}) `, { b: true }) + a.linhas.map(runs).join(run(" ")), { caixa: true, recuo: 360, depois: aj.caixasMarcar ? 120 : 40 }));
+        bloco.push(par(marca + run(`${aj.caixaAlta ? a.letra.toUpperCase() : a.letra}) `, { b: true }) + a.linhas.map(runs).join(run(" ")), { caixa: true, recuo: 360, depois: aj.caixasMarcar ? 120 : 80 }));
       }
       // "between": o Word junta parágrafos com a mesma borda; sem ela só a última linha aparece
       const linhaResp = () => par("", { caixa: true, antes: 240, depois: 0, extra: `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="999999"/><w:between w:val="single" w:sz="6" w:space="1" w:color="999999"/></w:pBdr>` });
@@ -120,13 +120,13 @@ export function gerarDocx(m, { escola = "", professora = "", disciplina = "", se
       for (const v of q.itensVF) {
         bloco.push(aj.vfCircular
           ? par(v.linhas.map(runs).join(run(" ")) + "<w:r><w:tab/></w:r>" + run("V", { b: true, tam: meio + 8 }) + run("      ") + run("F", { b: true, tam: meio + 8 }), { caixa: true, recuo: 360, depois: 200, extra: `<w:tabs><w:tab w:val="right" w:pos="${aj.bordaQuestao ? LARGURA - 700 : LARGURA - 100}"/></w:tabs>` })
-          : par(run("(      )  ") + v.linhas.map(runs).join(run(" ")), { caixa: true, recuo: 360, depois: 40 }));
+          : par(run("(      )  ") + v.linhas.map(runs).join(run(" ")), { caixa: true, recuo: 360, depois: 80 }));
       }
       for (let k = 0; k < q.linhasResposta; k++) bloco.push(linhaResp());
       if (aj.checkFeito) bloco.push(par(run("☐ ", { tam: meio + 6 }) + run(aj.caixaAlta ? "TERMINEI" : "Terminei"), { caixa: true, alinhar: "right" }));
       // o último parágrafo da questão não "puxa" o próximo
       bloco[bloco.length - 1] = bloco[bloco.length - 1].replace("<w:keepNext/>", "");
-      if (aj.bordaQuestao) corpo.push(caixaQuestao(bloco.join("")), fino(), fino());   // separa as caixas (o Word junta tabelas coladas)
+      if (aj.bordaQuestao) corpo.push(caixaQuestao(bloco.join("")), fino("", 240));   // separa as caixas (o Word junta tabelas coladas)
       else corpo.push(...bloco);
     }
   });

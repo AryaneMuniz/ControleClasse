@@ -238,7 +238,7 @@ textarea.resp { font-size: .85em; margin-top: 8px; clear: both; }
 .p-dados .pt { margin: 0 .5em; color: #888; }
 .p-titulo { text-align: center; font-size: 1.15em; margin: .3cm 0 .25cm; }
 .p-msg { border-top: 1px dashed #777; border-bottom: 1px dashed #777; padding: .2cm 0; font-weight: 700; margin: .2cm 0 .4cm !important; }
-.p-q { margin-top: .3cm; break-inside: avoid; }
+.p-q { margin-top: .55cm; break-inside: avoid; }
 .p-q.borda { border: 1px solid #777; padding: .25cm .3cm; border-radius: 2px; }
 .p-valor { font-size: .8em; }
 .p-img { text-align: center; margin: .2cm 0; }

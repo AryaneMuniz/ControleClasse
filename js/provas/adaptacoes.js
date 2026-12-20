@@ -31,8 +31,8 @@ export const PADRAO = {
   orientacoes: [],       // orientações para quem aplica (folha à parte)
 };
 
-// A prova original (sem adaptação), do jeito mais econômico: letra 12 e entrelinha simples.
-export const AJ_ORIGINAL = { ...structuredClone(PADRAO), letra: 12, entrelinhas: 1 };
+// A prova original (sem adaptação), econômica e limpa: letra 12, entrelinha normal.
+export const AJ_ORIGINAL = { ...structuredClone(PADRAO), letra: 12 };
 
 export const ORIENTACOES = {
   ledor: "Ler as questões em voz alta para o aluno (ledor), quantas vezes ele pedir.",
