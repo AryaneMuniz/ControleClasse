@@ -87,6 +87,7 @@ function aplicarAparencia() {
   const bt = document.getElementById("btTema");   // botão do topo: mostra para onde vai
   bt.innerHTML = icone(escuroAgora() ? "sol" : "lua");
   bt.setAttribute("aria-label", escuroAgora() ? "Mudar para o claro" : "Mudar para o escuro");
+  document.getElementById("btAjustes").innerHTML ||= icone("ajustes");   // engrenagem do lado do tema
 }
 // Sol/lua no topo: troca na hora entre claro e escuro (o "Automático" continua nos Ajustes).
 document.getElementById("btTema").addEventListener("click", () => {

@@ -419,7 +419,7 @@ export function telaAjustes(E, permanente) {
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do Início) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">

@@ -269,7 +269,7 @@ export function telaTurma(E, t) {
       <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
       ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
     </div>
-    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (a engrenagem no topo do Início).</p>
+    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (a engrenagem no topo).</p>
   </section>`;
 }
 
@@ -447,8 +447,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   ${avisoCopia(E, hoje)}
   <section class="folha hoje">
     <p class="data-hoje">${diaSemana(hoje)}, ${dataBR(hoje)}</p>
-    <div class="ola"><h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1>
-      <a class="bt-ajustes" href="#ajustes" aria-label="Ajustes" title="Ajustes">${icone("ajustes")}</a></div>
+    <div class="ola"><h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1></div>
     ${!lista.length ? `<p>A turma ${esc(t.nome)} ainda não tem alunos.</p><a class="botao" href="#turma">Adicionar alunos</a>` : feita ? `
       <div class="placar">
         <div><b>${rsHoje.presentes}</b><span>de ${rsHoje.total} presentes</span></div>
