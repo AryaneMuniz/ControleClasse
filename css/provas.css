@@ -335,3 +335,11 @@ body:not(.com-aprovacoes) .so-direcao { display: none; }
 .leitura-alts { list-style: none; padding-left: 4px; } .leitura-alts .correta { color: var(--pv7); }
 .leitura-vf { list-style: none; padding-left: 4px; }
 .botao.perigo-texto { color: var(--margem); border-color: var(--margem); }
+
+/* Tela da direção: só a aprovação (sem abas, turma, tema nem menu das provas) */
+body.so-direcao .abas, body.so-direcao #turmaSel, body.so-direcao .subnav { display: none; }
+body.so-direcao main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+.sair-direcao { margin-top: 28px; text-align: center; }
+
+/* Botão que já montou o link e espera o segundo toque (iPhone) */
+.botao.pronto-tocar { background: var(--margem); border-color: var(--margem); color: #fff; }

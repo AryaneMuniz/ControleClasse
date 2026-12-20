@@ -43,6 +43,8 @@ function desenhar() {
   const sel = document.getElementById("turmaSel");             // turma do topo (vale para as duas áreas)
   sel.innerHTML = E.turmas.map((x) => `<option value="${x.id}"${x.id === turma()?.id ? " selected" : ""}>${esc(x.nome)}</option>`).join("");
   sel.hidden = !E.turmas.length;
+  document.body.classList.remove("so-direcao");                // tela da direção (Provas liga de novo se for o caso)
+  document.querySelector(".marca strong").textContent = "Controle de Classe";
   if (Provas.emModoLink() || Provas.ehDeProvas()) return Provas.desenhar();   // área Provas (funciona mesmo sem turma)
   document.body.dataset.area = "classe";
   const foco = document.activeElement?.id;

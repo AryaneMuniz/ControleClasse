@@ -246,7 +246,7 @@ export function telaAdaptar(E, p, s, m, turma) {
       ${GRUPOS.map((g) => `<section class="cartao"><h3>${g.titulo}</h3>${g.campos.map((c) => campoAj(c, aj)).join("")}</section>`).join("")}
       <section class="cartao">
         <h3>Questões que entram</h3>
-        <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc(q.enunciado.replace(/\*\*/g, "").slice(0, 70))}${q.enunciado.length > 70 ? "..." : ""}</span></label>`).join("")}</div>
+        <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>
       </section>
       <section class="cartao">
         <h3>Orientações para quem aplica</h3>
@@ -477,7 +477,8 @@ export function telaAprovacoes(E) {
         <span class="selo-aprov selo-${x.status}">${SIT_DIR[x.status]}</span>
         <span class="dica">${x.ver > 1 ? `versão ${x.ver} · ` : ""}${dataHora(x.quando)}</span></li>`).join("")}</ul>
     </section>`;
-  }).join("") : `<p class="vazio">Nenhum pedido ainda. Eles aparecem aqui quando você abre um link de aprovação.</p>`}`;
+  }).join("") : `<p class="vazio">Nenhum pedido ainda. Eles aparecem aqui quando você abre um link de aprovação.</p>`}
+  <p class="dica sair-direcao"><a href="#inicio">Sou professora: abrir o app completo</a></p>`;
 }
 
 function provaLeitura(p) {

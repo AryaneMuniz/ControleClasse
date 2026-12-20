@@ -103,6 +103,10 @@ export function desenhar() {
   const rolagem = scrollY;
   fecharModo(); document.body.classList.remove("modo-cheio");
   document.body.dataset.tela = "provas-" + tela;
+  // Tela da direção: só os pedidos e a prova (sem abas, turma nem menu das provas).
+  const soDirecao = ["pedido", "aprovacoes"].includes(tela);
+  document.body.classList.toggle("so-direcao", soDirecao);
+  document.querySelector(".marca strong").textContent = soDirecao ? "Aprovação de provas" : "Controle de Classe";
   document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
 
   if (["editar", "adaptar"].includes(tela) && !p) { location.hash = "#provas"; return; }
@@ -224,39 +228,67 @@ function imprimir(p) {
 }
 
 // ---------- enviar link ----------
+// O iPhone só deixa abrir o compartilhar / o e-mail logo depois do toque. Montar o link
+// (compactar, diminuir imagens) pode passar desse tempo: aí o link fica pronto guardado e
+// a professora toca de novo — e o segundo toque abre na hora, sem esperar nada.
+let pronto = null;                                   // { chave, dados, ate }
+const toqueVenceu = () => navigator.userActivation ? !navigator.userActivation.isActive : false;
+function pegarPronto(chave) {
+  const d = pronto?.chave === chave && pronto.ate > Date.now() ? pronto.dados : null;
+  pronto = null;
+  return d;
+}
+function guardarPronto(chave, dados, botao) {
+  pronto = { chave, dados, ate: Date.now() + 5 * 60e3 };
+  botao.classList.add("pronto-tocar");
+  botao.lastChild.textContent = " Pronto! Toque para enviar";
+  avisar("Pronto! Toque de novo para enviar.");
+}
+
+async function montarLinkAluno(p, treino) {
+  const s = sessaoDe(p);
+  const montada = treino ? montar(PROVA_TREINO, { ...s.aj, questoes: null, soObjetivas: false }) : montar(paraMontar(p), s.aj);
+  const m = semGabarito(montada);
+  const al = E.alunos.find((a) => a.id === s.alunoId);
+  const sal = novoId();
+  // O gabarito fica AQUI (envio); o link leva só o número do envio.
+  const envio = treino ? null : { id: novoId(), provaId: p.id, nome: p.nome || p.titulo || "Prova", alunoId: al?.id || "", apelido: al?.apelido || "", quando: Date.now(), gab: gabaritoDe(montada) };
+  const ate = treino ? 0 : fimDaValidade(p.validade ?? "7");
+  const base = { v: 1, sal, h: await hashSenha(E.senha, sal), ler: true, apelido: al?.apelido || "",
+    ...(envio ? { e: envio.id } : {}), ...(treino ? { treino: true } : {}), ...(ate ? { ate } : {}) };
+  const temImg = m.paginas.flat().some((q) => q.imagens.length);
+  let link = "";
+  for (const tam of temImg ? [520, 380, 260] : [0]) {
+    const mm = structuredClone(m);
+    for (const q of mm.paginas.flat()) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc || "" })));
+    link = `${location.origin}${location.pathname}#p=${await codificar({ ...base, m: mm })}`;
+    if (link.length <= LIMITE_LINK) break;
+  }
+  if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais para o WhatsApp. Tire ou troque por imagens menores."); return null; }
+  const titulo = `${treino ? "Treino" : "Prova"}: ${treino ? p.nome || p.titulo || "prova" : m.titulo || p.nome}${al ? " - " + al.apelido : ""}`;
+  return { link, envio, titulo };
+}
+
 async function enviarLink(p, botao, treino = false) {
   if (!E.senha) { avisar("Cadastre a senha da professora em Ajustes antes: é ela que destrava a prova no tablet do aluno."); return; }
-  botao.disabled = true;
-  try {
-    const s = sessaoDe(p);
-    const montada = treino ? montar(PROVA_TREINO, { ...s.aj, questoes: null, soObjetivas: false }) : montar(paraMontar(p), s.aj);
-    const m = semGabarito(montada);
-    const al = E.alunos.find((a) => a.id === s.alunoId);
-    const sal = novoId();
-    // O gabarito fica AQUI (envio); o link leva só o número do envio.
-    const envio = treino ? null : { id: novoId(), provaId: p.id, nome: p.nome || p.titulo || "Prova", alunoId: al?.id || "", apelido: al?.apelido || "", quando: Date.now(), gab: gabaritoDe(montada) };
-    const ate = treino ? 0 : fimDaValidade(p.validade ?? "7");
-    const base = { v: 1, sal, h: await hashSenha(E.senha, sal), ler: true, apelido: al?.apelido || "",
-      ...(envio ? { e: envio.id } : {}), ...(treino ? { treino: true } : {}), ...(ate ? { ate } : {}) };
-    const temImg = m.paginas.flat().some((q) => q.imagens.length);
-    let link = "";
-    for (const tam of temImg ? [520, 380, 260] : [0]) {
-      const mm = structuredClone(m);
-      for (const q of mm.paginas.flat()) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc || "" })));
-      link = `${location.origin}${location.pathname}#p=${await codificar({ ...base, m: mm })}`;
-      if (link.length <= LIMITE_LINK) break;
-    }
-    if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais para o WhatsApp. Tire ou troque por imagens menores."); return; }
-    if (envio) { E.envios.push(envio); guardar(true); }
-    const titulo = `${treino ? "Treino" : "Prova"}: ${treino ? p.nome || p.titulo || "prova" : m.titulo || p.nome}${al ? " - " + al.apelido : ""}`;
-    if (navigator.share) {
-      try { await navigator.share({ title: titulo, text: `${titulo}. Abra no tablet do aluno:`, url: link }); return; } catch (e) { if (e?.name === "AbortError") return; }
-    }
-    await navigator.clipboard.writeText(link);
-    avisar("Link copiado. Cole no WhatsApp para mandar.");
-  } catch (e) {
-    console.error(e); avisar("Não consegui montar o link neste navegador.");
-  } finally { botao.disabled = false; }
+  const s = sessaoDe(p);
+  const chave = `link|${p.id}|${treino}|${s.alunoId}|${JSON.stringify(s.aj)}|${p.questoes.length}`;
+  let d = pegarPronto(chave);
+  if (!d) {
+    botao.disabled = true;
+    try { d = await montarLinkAluno(p, treino); }
+    catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    finally { botao.disabled = false; }
+    if (!d) return;
+    if (toqueVenceu()) return guardarPronto(chave, d, botao);
+  }
+  // daqui até abrir o compartilhar não tem espera nenhuma (o toque ainda vale)
+  const copiar = () => navigator.clipboard.writeText(d.link).then(() => avisar("Link copiado. Cole no WhatsApp para mandar."), () => avisar("Não consegui copiar o link."));
+  const registrar = () => { if (d.envio && !E.envios.some((x) => x.id === d.envio.id)) { E.envios.push(d.envio); guardar(true); } };
+  if (navigator.share) {
+    navigator.share({ title: d.titulo, text: `${d.titulo}. Abra no tablet do aluno:`, url: d.link })
+      .then(registrar, (e) => { if (e?.name !== "AbortError") { registrar(); copiar(); } });
+  } else { registrar(); copiar(); }
 }
 
 // Prova aberta por link: só a prova, travada; destrava com a senha da professora.
@@ -281,62 +313,74 @@ async function abrirLink(cod) {
 function navegar(alvo) { if (location.hash === alvo) desenhar(); else location.hash = alvo; }
 
 // ---------- aprovação pela direção ----------
-// Manda por WhatsApp (ou copia). Devolve false se a pessoa cancelou.
-async function compartilhar(titulo, texto, link) {
-  if (navigator.share) {
-    try { await navigator.share({ title: titulo, text: texto, url: link }); return true; } catch (e) { if (e?.name === "AbortError") return false; }
-  }
-  try { await navigator.clipboard.writeText(`${texto}\n${link}`); avisar("Link copiado. Cole no WhatsApp para mandar."); return true; }
-  catch { open(`https://wa.me/?text=${encodeURIComponent(`${texto}\n${link}`)}`, "_blank"); return true; }
+// Manda por WhatsApp (ou copia). Chama o compartilhar NA HORA (sem esperar nada antes).
+// Devolve uma promessa: false se a pessoa cancelou.
+function compartilhar(titulo, texto, link) {
+  const copiar = () => navigator.clipboard.writeText(`${texto}\n${link}`)
+    .then(() => { avisar("Link copiado. Cole no WhatsApp para mandar."); return true; },
+      () => { open(`https://wa.me/?text=${encodeURIComponent(`${texto}\n${link}`)}`, "_blank"); return true; });
+  if (navigator.share) return navigator.share({ title: titulo, text: texto, url: link }).then(() => true, (e) => (e?.name === "AbortError" ? false : copiar()));
+  return copiar();
 }
 const endereco = () => `${location.origin}${location.pathname}`;
 
 // Abre o e-mail da pessoa já com destinatário, assunto e o link. Alguns programas de e-mail
-// cortam textos muito longos: aí o link vai copiado e a pessoa cola.
-async function enviarEmail(para, assunto, texto, link) {
+// cortam textos muito longos: aí o link vai copiado e a pessoa cola. Sem espera antes de abrir.
+function enviarEmail(para, assunto, texto, link) {
   let corpo = `${texto}\n\n${link}\n`;
   if (link.length > 7000) {
-    try { await navigator.clipboard.writeText(link); } catch { /* ok */ }
+    navigator.clipboard.writeText(link).catch(() => {});
     corpo = `${texto}\n\n[O link é grande e foi copiado: cole aqui.]\n`;
     avisar("O link foi copiado: cole no corpo do e-mail.");
   }
   location.href = `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
-  return true;
+  return Promise.resolve(true);
+}
+
+async function montarPedido(p) {
+  const ver = (p.aprovacao?.versao || 0) + 1;
+  const pedido = { v: 1, t: "aprov", id: novoId(), pid: p.id, ver, prof: E.professora.trim(), email: emailValido(E.emailProf), quando: Date.now(), prova: provaParaPedido(p) };
+  const temImg = pedido.prova.questoes.some((q) => q.imagens.length);
+  let link = "";
+  for (const tam of temImg ? [700, 520, 380] : [0]) {
+    const pp = structuredClone(pedido);
+    for (const q of pp.prova.questoes) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc })));
+    link = `${endereco()}#a=${await codificar(pp)}`;
+    if (link.length <= LIMITE_LINK) break;
+  }
+  if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais. Tire ou troque por imagens menores."); return null; }
+  return { pedido, ver, link, word: wordNormal(p) };
 }
 
 async function pedirAprovacao(p, botao, porEmail = false) {
   if (porEmail && !emailValido(E.emailDirecao)) { avisar("Cadastre o e-mail da direção em Ajustes."); return; }
   if (!E.professora.trim()) { avisar("Escreva seu nome em Ajustes (Professora): é por ele que a direção organiza os pedidos."); return; }
   if (!p.questoes.length) { avisar("A prova ainda não tem questões."); return; }
-  botao.disabled = true;
-  try {
-    const ver = (p.aprovacao?.versao || 0) + 1;
-    const pedido = { v: 1, t: "aprov", id: novoId(), pid: p.id, ver, prof: E.professora.trim(), email: emailValido(E.emailProf), quando: Date.now(), prova: provaParaPedido(p) };
-    const temImg = pedido.prova.questoes.some((q) => q.imagens.length);
-    let link = "";
-    for (const tam of temImg ? [700, 520, 380] : [0]) {
-      const pp = structuredClone(pedido);
-      for (const q of pp.prova.questoes) q.imagens = await Promise.all(q.imagens.map(async (i) => ({ ...(await reduzirImagem(i, tam)), desc: i.desc })));
-      link = `${endereco()}#a=${await codificar(pp)}`;
-      if (link.length <= LIMITE_LINK) break;
-    }
-    if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais. Tire ou troque por imagens menores."); return; }
-    const nome = p.nome || p.titulo || "Prova";
-    const texto = porEmail
-      ? `Olá,\n\nSegue a prova "${nome}"${ver > 1 ? ` (versão ${ver}, com as alterações pedidas)` : ""} para aprovação. O Word vai em anexo.\n\nPode responder este e-mail normalmente. Se preferir, pelo link abaixo dá para ler com o gabarito e aprovar com um toque.\n\n${E.professora.trim()}\n\nLink:`
-      : `Prova para aprovação: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}, de ${E.professora.trim()}. Abra para ler e aprovar:`;
-    const arquivo = `${nome} - para aprovação${ver > 1 ? ` v${ver}` : ""}.docx`.replace(/[\\/:*?"<>|]+/g, " ");
-    if (porEmail) baixarArquivo(arquivo, wordNormal(p));        // a professora anexa, como hoje
-    const ok = porEmail ? await enviarEmail(emailValido(E.emailDirecao), `Aprovação de prova: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}`, texto, link)
-      : await compartilhar(`Aprovação: ${nome}`, texto, link);
-    if (!ok) return;
-    const a = (p.aprovacao ||= { historico: [] });
-    a.historico.push({ id: pedido.id, versao: ver, enviado: pedido.quando, status: "aguardando", comentario: "" });
-    Object.assign(a, { status: "aguardando", pedidoId: pedido.id, versao: ver, enviado: pedido.quando, assinatura: assinatura(p), comentario: "" });
-    guardar(true); redesenhar();
-  } catch (e) {
-    console.error(e); avisar("Não consegui montar o link neste navegador.");
-  } finally { botao.disabled = false; }
+  const chave = `aprov|${p.id}|${porEmail}|${assinatura(p)}|${p.aprovacao?.versao || 0}|${E.professora}|${E.emailProf || ""}`;
+  let d = pegarPronto(chave);
+  if (!d) {
+    botao.disabled = true;
+    try { d = await montarPedido(p); }
+    catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    finally { botao.disabled = false; }
+    if (!d) return;
+    if (toqueVenceu()) return guardarPronto(chave, d, botao);
+  }
+  const { pedido, ver, link } = d;
+  const nome = p.nome || p.titulo || "Prova";
+  const texto = porEmail
+    ? `Olá,\n\nSegue a prova "${nome}"${ver > 1 ? ` (versão ${ver}, com as alterações pedidas)` : ""} para aprovação. O Word vai em anexo.\n\nPode responder este e-mail normalmente. Se preferir, pelo link abaixo dá para ler com o gabarito e aprovar com um toque.\n\n${E.professora.trim()}\n\nLink:`
+    : `Prova para aprovação: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}, de ${E.professora.trim()}. Abra para ler e aprovar:`;
+  const arquivo = `${nome} - para aprovação${ver > 1 ? ` v${ver}` : ""}.docx`.replace(/[\\/:*?"<>|]+/g, " ");
+  // daqui até abrir o e-mail / compartilhar não tem espera nenhuma (o toque ainda vale)
+  if (porEmail) baixarArquivo(arquivo, d.word);                   // a professora anexa, como hoje
+  const envio = porEmail ? enviarEmail(emailValido(E.emailDirecao), `Aprovação de prova: ${nome}${ver > 1 ? ` (versão ${ver})` : ""}`, texto, link)
+    : compartilhar(`Aprovação: ${nome}`, texto, link);
+  if (!(await envio)) return;
+  const a = (p.aprovacao ||= { historico: [] });
+  a.historico.push({ id: pedido.id, versao: ver, enviado: pedido.quando, status: "aguardando", comentario: "" });
+  Object.assign(a, { status: "aguardando", pedidoId: pedido.id, versao: ver, enviado: pedido.quando, assinatura: assinatura(p), comentario: "" });
+  guardar(true); redesenhar();
 }
 
 // Direção: chegou um pedido (#a=...)
@@ -353,19 +397,29 @@ async function receberPedido(cod) {
 async function responderPedido(ped, st, botao) {
   const c = (document.getElementById("comentarioDirecao")?.value || "").trim();
   if (st === "alterar" && !c) { avisar("Escreva o que precisa mudar."); document.getElementById("comentarioDirecao")?.focus(); return; }
-  botao.disabled = true;
-  try {
-    const dev = { v: 1, t: "dev", id: ped.id, pid: ped.pid, ver: ped.ver, st, c, quando: Date.now() };
-    const link = `${endereco()}#d=${await codificar(dev)}`;
+  const chave = `dev|${ped.id}|${st}|${c}`;
+  let d = pegarPronto(chave);
+  if (!d) {
+    botao.disabled = true;
+    try {
+      const dev = { v: 1, t: "dev", id: ped.id, pid: ped.pid, ver: ped.ver, st, c, quando: Date.now() };
+      d = { dev, link: `${endereco()}#d=${await codificar(dev)}` };
+    } catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
+    finally { botao.disabled = false; }
+    if (!d) return;
+    if (toqueVenceu()) return guardarPronto(chave, d, botao);
+  }
+  const { dev, link } = d;
+  {
     const nome = ped.prova.nome || ped.prova.titulo || "Prova";
     const texto = `Prova "${nome}": ${st === "aprovada" ? "APROVADA" : "precisa de alterações"}.${c ? `\n\n${c}` : ""}`
       + `\n\nPara registrar no app: copie o link abaixo, abra o Controle de Classe e, na prova, toque em "Colar a resposta da direção".\n\nLink:`;
-    const ok = ped.email ? await enviarEmail(ped.email, `Prova ${st === "aprovada" ? "aprovada" : "com alterações"}: ${nome}`, texto, link)
-      : await compartilhar(`Resposta da direção: ${nome}`, texto, link);
-    if (!ok) return;
+    const envio = ped.email ? enviarEmail(ped.email, `Prova ${st === "aprovada" ? "aprovada" : "com alterações"}: ${nome}`, texto, link)
+      : compartilhar(`Resposta da direção: ${nome}`, texto, link);
+    if (!(await envio)) return;
     Object.assign(ped, { status: st, comentario: c, respondido: dev.quando });
     guardar(true); redesenhar();
-  } finally { botao.disabled = false; }
+  }
 }
 
 // Professora: chegou a resposta da direção (#d=...)
