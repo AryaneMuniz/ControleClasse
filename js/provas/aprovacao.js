@@ -89,3 +89,11 @@ export function situacao(p) {
   const mudou = a.status === "aprovada" && a.assinatura && a.assinatura !== assinatura(p);
   return { ...a, mudou };
 }
+
+// Acha o código de um link colado (aceita o e-mail inteiro e links "protegidos" do Outlook).
+export function codigoDoLink(t, tipo) {
+  let s = String(t || "");
+  try { s = decodeURIComponent(s); } catch { /* fica como veio */ }
+  const m = s.match(new RegExp(`#${tipo}=([A-Za-z0-9_-]+)`));
+  return m ? m[1] : "";
+}

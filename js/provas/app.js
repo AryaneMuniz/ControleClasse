@@ -8,7 +8,7 @@ import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
 import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
-import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido } from "./aprovacao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
 import { papelHtml } from "./papel.js";
 import { telaInicio, telaEditar, telaAdaptar, telaPerfis, telaAjustes, telaRecebidas, telaResultado, telaAprovacoes, telaPedido } from "./telas.js";
@@ -502,6 +502,11 @@ document.addEventListener("click", async (e) => {
       E.aprovacoes = E.aprovacoes.filter((x) => x !== ped); guardar(true);
       location.hash = "#provas-aprovacoes"; return desenhar();
     }
+    case "devolutiva-colar": {
+      const cod = codigoDoLink(document.getElementById("colarDevolutiva")?.value, "d");
+      if (!cod) { avisar("Não achei o link da direção no que foi colado. Copie o link que veio no e-mail dela."); return; }
+      return receberDevolutiva(cod);
+    }
     case "resp-colar": {
       const cod = codigoDaResposta(document.getElementById("colarResp")?.value);
       if (!cod) { avisar("Cole a mensagem que o aluno mandou (com o link)."); return; }
@@ -647,17 +652,24 @@ export async function iniciar(ligacao) {
   ctx = { ...ctx, ...ligacao };
   if (location.hash.startsWith("#p=")) { document.body.dataset.area = "provas"; await abrirLink(location.hash.slice(3)); return true; }
   E = await carregar();
-  const chegou = { "#r=": [receberResposta, "#provas-respostas"], "#a=": [receberPedido, "#provas-aprovacoes"], "#d=": [receberDevolutiva, "#provas"] }[location.hash.slice(0, 3)];
-  if (chegou) {                                          // link de resposta / pedido / devolutiva
-    const cod = location.hash.slice(3);
-    history.replaceState(null, "", chegou[1]);
-    if (!(await chegou[0](cod))) desenhar();
-    permanente = await dadosPermanentes();
-    return true;
-  }
+  const j = await receberDoEndereco();
   permanente = await dadosPermanentes();
-  return false;
+  return j;
 }
+
+// Link de volta (resposta do aluno #r=, pedido #a=, devolutiva #d=) no endereço.
+// Serve na abertura e também quando o link cai numa aba com o app já aberto
+// (aí o navegador só troca o "#..." e não recarrega a página).
+export const ehLinkDeVolta = (h = location.hash) => /^#[rad]=/.test(h);
+export async function receberDoEndereco() {
+  const chegou = { "#r=": [receberResposta, "#provas-respostas"], "#a=": [receberPedido, "#provas-aprovacoes"], "#d=": [receberDevolutiva, "#provas"] }[location.hash.slice(0, 3)];
+  if (!chegou || modoLink) return false;
+  const cod = location.hash.slice(3);
+  history.replaceState(null, "", chegou[1]);
+  if (!(await chegou[0](cod))) desenhar();
+  return true;
+}
+
 
 // Cópia de segurança junto com a da Chamada.
 export const dadosParaCopia = () => E;

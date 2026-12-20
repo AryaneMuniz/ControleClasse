@@ -405,7 +405,11 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
   }
 });
 
-addEventListener("hashchange", () => { busca = ""; desenhar(); }); // saiu da tela: limpa a busca
+addEventListener("hashchange", () => {
+  busca = "";                                              // saiu da tela: limpa a busca
+  if (Provas.ehLinkDeVolta()) return Provas.receberDoEndereco(); // link da direção/aluno caiu no app já aberto
+  desenhar();
+});
 
 // Voltou para o app no dia seguinte (ele ficou aberto)? Pula para o novo "hoje".
 let hojeVisto = hojeISO();
