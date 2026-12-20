@@ -5,7 +5,7 @@
 import { chamadaDe, diasComChamada } from "./dados.js";
 import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral } from "./textos.js";
 import { icone } from "./icones.js";
-import { resumoPeriodo, fichaAluno, TIPOS_PERIODO } from "./resumo.js";
+import { resumoPeriodo, fichaAluno, sequencias, TIPOS_PERIODO } from "./resumo.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -224,6 +224,8 @@ export function telaAjustes(E) {
     ${caixa("aj-colunaFez", 'Mostrar a caixinha "Não fez o dever"', a.colunaFez)}
     ${caixa("aj-colunaNota", "Mostrar o campo de complemento", a.colunaNota)}
     ${caixa("aj-faltasPadrao", 'Já deixar marcado "Avisar também quem faltou"', a.faltasPadrao)}
+    <label for="aj-avisoSeguidas">Avisar no Início quando um aluno ficar</label>
+    <select id="aj-avisoSeguidas" data-aj="avisoSeguidas">${opcoes([[0, "Não avisar"], [2, "2 aulas seguidas sem dever ou faltando"], [3, "3 aulas seguidas sem dever ou faltando"], [4, "4 aulas seguidas sem dever ou faltando"], [5, "5 aulas seguidas sem dever ou faltando"]], a.avisoSeguidas)}</select>
     <label for="aj-inicioLetivo">O ano letivo começa em (para bimestre, semestre e ano)</label>
     <select id="aj-inicioLetivo" data-aj="inicioLetivo">${opcoes(["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"].map((n, i) => [i + 1, n[0].toUpperCase() + n.slice(1)]), a.inicioLetivo)}</select>
     <p class="dica">Sem a caixinha "Não fez o dever", quem está presente conta como fez, a não ser que tenha "Não fez a lição de casa" ou "Caderno incompleto".</p>
@@ -353,6 +355,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
       <p class="chamada-pendente">A chamada de hoje ainda não foi feita.</p>
       <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>`}
   </section>
+  ${blocoAvisos(E, t, lista, hoje)}
 
   <section class="folha estat">
     <h2 class="titulo-estat">Estatísticas da turma</h2>
@@ -387,6 +390,18 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
     </details>` : `<p class="dica">Nenhuma chamada neste período ainda.</p>`}
   </section>
   ${blocoRelatorio(E, t, p, rel)}`;
+}
+
+// ---------- Avisos: sequências sem dever / faltando ----------
+function blocoAvisos(E, t, lista, hoje) {
+  const v = sequencias(E.chamadas[t.id], lista, hoje, Number(E.aj.avisoSeguidas) || 0, (regs) => efetivos(E, regs));
+  if (!v.length) return "";
+  return `
+  <section class="folha avisos">
+    <h2>Atenção</h2>
+    ${v.map((x) => `<a class="aviso-aluno ${x.tipo}" href="#aluno-${x.aluno.id}"><b>${esc(x.aluno.nome)}</b><span>${x.tipo === "dever" ? `${x.n} aulas seguidas sem fazer o dever` : `faltou as últimas ${x.n} aulas`}</span></a>`).join("")}
+    <p class="dica">Toque no nome para ver a ficha. Dá para mudar ou desligar este aviso em Ajustes.</p>
+  </section>`;
 }
 
 // ---------- Relatório para baixar (turma, aluno ou todas as turmas) ----------

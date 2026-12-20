@@ -140,3 +140,27 @@ export function textoFicha({ aluno, turma, periodo: p, ficha: f }) {
   }
   return linhas.join("\n");
 }
+
+// Avisos do Início: quem está há N aulas seguidas sem fazer o dever (não fez ou caderno
+// incompleto) e quem faltou N aulas seguidas. Conta das aulas mais recentes até "ate".
+// Nas sequências de dever, as faltas no meio não quebram nem somam.
+export function sequencias(chamadas, alunos, ate, minimo = 3, ajusta = (r) => r) {
+  if (!minimo) return [];
+  const dias = diasDeAula(chamadas, "0000-00-00", ate).reverse();
+  const avisos = [];
+  for (const a of alunos) {
+    let dever = 0, faltas = 0, parouDever = false, parouFalta = false;
+    for (const d of dias) {
+      const s = situacao(ajusta(chamadas[d].r || {})[a.id]);
+      if (!parouFalta) { if (s.tipo === "falta") faltas++; else parouFalta = true; }
+      if (!parouDever && s.tipo !== "falta") {
+        if (s.tipo === "obs" && (s.obs === NAO_FEZ || s.obs === INCOMPLETO)) dever++;
+        else parouDever = true;
+      }
+      if (parouDever && parouFalta) break;
+    }
+    if (dever >= minimo) avisos.push({ aluno: a, tipo: "dever", n: dever });
+    if (faltas >= minimo) avisos.push({ aluno: a, tipo: "falta", n: faltas });
+  }
+  return avisos.sort((x, y) => y.n - x.n || x.aluno.nome.localeCompare(y.aluno.nome, "pt-BR"));
+}

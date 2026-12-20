@@ -260,7 +260,7 @@ app.addEventListener("change", (e) => {
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
   if (el.dataset.aj) {
-    E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : /^(lembrarBackup|inicioLetivo)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
+    E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : /^(lembrarBackup|inicioLetivo|avisoSeguidas)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
     guardar(); return;
   }
   if (el.dataset.modelo && (el.type === "checkbox" || el.tagName === "SELECT")) {

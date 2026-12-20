@@ -15,6 +15,7 @@ export function padroesAjustes() {
     direcao: structuredClone(MODELO_PADRAO.direcao),
     tema: "auto",            // "auto" | "claro" | "escuro"
     letra: "normal",         // "normal" | "grande" | "maior"
+    avisoSeguidas: 3,        // avisar no Início depois de N aulas seguidas sem dever / faltando (0 = não avisa)
     inicioLetivo: 2,         // mês em que o ano letivo começa (bimestres e semestres contam daqui)
     periodo: "mes",          // período escolhido nas estatísticas
     lembrarBackup: 7,        // avisar se ficar N dias sem cópia (0 = nunca)

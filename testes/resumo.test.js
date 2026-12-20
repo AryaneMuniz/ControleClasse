@@ -64,3 +64,23 @@ test("ficha do aluno e texto para copiar", () => {
   assert.match(txt, /Presença: 100% \(0 faltas\)/);
   assert.match(txt, /- 02\/12: Caderno incompleto \(faltou a pág\. 3\)/);
 });
+
+test("avisos de sequência", async () => {
+  const { sequencias } = await import("../js/resumo.js");
+  const nf = { p: true, f: false, o: "Não fez a lição de casa", n: "" };
+  const inc = { p: true, f: false, o: "Caderno incompleto", n: "" };
+  const ok = { p: true, f: true, o: "", n: "" };
+  const fal = { p: false, f: false, o: "", n: "" };
+  const ch = {
+    "2026-03-02": { r: { a: ok, b: nf, c: ok } },
+    "2026-03-03": { r: { a: nf, b: ok, c: fal } },
+    "2026-03-04": { r: { a: inc, b: fal, c: fal } },
+    "2026-03-05": { r: { a: fal, b: nf, c: fal } },
+    "2026-03-06": { r: { a: nf, b: nf, c: fal } },
+  };
+  const al = [{ id: "a", nome: "Ana" }, { id: "b", nome: "Bia" }, { id: "c", nome: "Caio" }];
+  const v = sequencias(ch, al, "2026-03-06", 3);
+  assert.deepEqual(v.map((x) => `${x.aluno.nome}:${x.tipo}:${x.n}`), ["Caio:falta:4", "Ana:dever:3"]);
+  assert.equal(sequencias(ch, al, "2026-03-06", 0).length, 0);
+  assert.equal(sequencias(ch, al, "2026-03-04", 3).length, 0);
+});
