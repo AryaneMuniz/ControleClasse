@@ -5,6 +5,7 @@ import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroe
 import { telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio } from "./relatorio.js";
+import { pedirPermanencia, salvarCopia } from "./copia.js";
 import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
 
 let E = carregar() || vazio();
@@ -225,11 +226,13 @@ const acoes = {
     desenhar();
     avisar("Tudo apagado.");
   },
-  baixar() {
+  async baixar() {
+    const r = await salvarCopia(`controle-de-classe-${hojeISO()}.json`, JSON.stringify(E, null, 1));
+    if (r === "cancelado") return;
     E.aj.ultimoBackup = hojeISO();
     guardar();
-    setTimeout(desenhar, 300);
-    baixarArquivo(`controle-de-classe-${hojeISO()}.json`, JSON.stringify(E, null, 1), "application/json");
+    desenhar();
+    avisar(r === "compartilhado" ? "Cópia salva." : "Cópia baixada. Guarde no Drive ou mande para você mesma.");
   },
 };
 
@@ -375,6 +378,7 @@ document.addEventListener("visibilitychange", () => {
 
 if (navigator.share) document.body.classList.add("pode-compartilhar");
 aplicarAparencia();
+pedirPermanencia();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 desenhar();

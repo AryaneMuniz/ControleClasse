@@ -2,7 +2,7 @@
 // mesmo sem internet (escola com Wi-Fi ruim). Não mexe nos dados (esses ficam no localStorage).
 // "Rede primeiro": com internet pega a versão nova do GitHub Pages; sem internet, usa a cópia.
 
-const CACHE = "controle-classe-v6"; // mudou a lista de arquivos? suba o número
+const CACHE = "controle-classe-v7"; // mudou a lista de arquivos? suba o número
 
 const ARQUIVOS = [
   "./",
@@ -13,6 +13,7 @@ const ARQUIVOS = [
   "./js/telas.js",
   "./js/textos.js",
   "./js/resumo.js",
+  "./js/copia.js",
   "./js/relatorio.js",
   "./js/dados.js",
   "./js/icones.js",

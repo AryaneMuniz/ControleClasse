@@ -26,7 +26,7 @@ function avisoCopia(E, hoje) {
   const n = Number(E.aj.lembrarBackup);
   if (!temAlgo || !n || (E.aj.ultimoBackup && diasDesde(E.aj.ultimoBackup, hoje) < n)) return "";
   return `<section class="folha aviso-copia"><p><b>Faça uma cópia de segurança.</b> ${E.aj.ultimoBackup ? `A última foi em ${dataBR(E.aj.ultimoBackup)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
-    <button class="botao" data-acao="baixar">${icone("baixar")} Baixar cópia agora</button></section>`;
+    <button class="botao" data-acao="baixar">${icone("baixar")} Salvar cópia agora</button></section>`;
 }
 
 const ativos = (t) => t.alunos.filter((a) => a.ativo !== false).sort(porNome);
@@ -287,7 +287,7 @@ export function telaAjustes(E) {
     <label for="aj-lembrarBackup">Me lembrar de fazer cópia</label>
     <select id="aj-lembrarBackup" data-aj="lembrarBackup">${opcoes([[0, "Nunca"], [3, "A cada 3 dias"], [7, "Toda semana"], [15, "A cada 15 dias"], [30, "Todo mês"]], a.lembrarBackup)}</select>
     <div class="atalhos">
-      <button class="botao" data-acao="baixar">${icone("baixar")} Baixar cópia</button>
+      <button class="botao" data-acao="baixar">${icone("baixar")} Salvar cópia</button>
       <label class="botao claro" for="arquivoBackup">${icone("refazer")} Restaurar de um arquivo</label>
     </div>
     <div class="atalhos"><button class="chip perigo" data-acao="apagarTudo">${icone("lixo")} Apagar tudo deste aparelho</button></div>
