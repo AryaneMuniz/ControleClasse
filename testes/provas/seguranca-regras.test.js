@@ -182,9 +182,9 @@ test("montagem: a correta nunca é tirada ao reduzir alternativas", () => {
   }
 });
 
-test("montagem: 1 por página separa as folhas; caixa alta não mexe no negrito", () => {
+test("montagem: sempre corrida (mesmo uma adaptação antiga com 1 por página); caixa alta não mexe no negrito", () => {
   const m = montar(provaTeste(), { porPagina: 1, caixaAlta: true });
-  assert.equal(m.paginas.length, 3);
+  assert.equal(m.paginas.length, 1);
   assert.ok(m.paginas[0][0].linhas.flat().some((x) => x.b && x.t === "MAIOR"));
 });
 

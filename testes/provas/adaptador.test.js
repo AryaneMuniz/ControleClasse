@@ -28,7 +28,7 @@ test("textos", () => {
 
 test("atalhos juntam pelo maior apoio", () => {
   const aj = juntarAtalhos(["tdah", "di"]);
-  assert.equal(aj.porPagina, 1);
+  assert.ok(!aj.porPagina, "nenhum atalho põe uma questão por folha");
   assert.equal(aj.letra, 18);
   assert.equal(aj.alternativasMax, 2);
   assert.ok(aj.checkFeito && aj.caixaAlta);
@@ -38,7 +38,7 @@ test("atalhos juntam pelo maior apoio", () => {
 test("monta a prova adaptada", async () => {
   const p = await exemplo();
   let m = montar(p, juntarAtalhos(["di"]));
-  assert.equal(m.paginas.length, 5);
+  assert.equal(m.paginas.length, 1, "corrida, sem uma questão por folha");
   assert.equal(m.paginas[0][0].alternativas.length, 4);   // correta não marcada: não tira
   assert.equal(m.avisos.length, 2);
   p.questoes[0].alternativas[1].correta = true;

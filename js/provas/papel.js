@@ -1,4 +1,5 @@
 // papel.js — desenha a prova adaptada (o que adaptacoes.montar() devolve) como folhas A4
+import { porLinha } from "./docx-escrever.js";
 // em HTML. Serve para a prévia na tela e para imprimir / salvar em PDF. Segue o mesmo
 // desenho do Word (docx-escrever.js): cabeçalho limpo com a logo, título, questões.
 
@@ -20,7 +21,7 @@ export function cabecalhoHtml(m, { escola = "", professora = "", disciplina = ""
   </header>`;
 }
 
-function questaoHtml(q, aj) {
+function questaoHtml(q, aj, compacto = false) {
   const enun = q.linhas.map((l, k) => `<p>${k === 0 ? `<b class="p-num">${q.numero}.</b> ` : ""}${linhaHtml(l)}${k === q.linhas.length - 1 && q.valor ? ` <span class="p-valor">(${esc(q.valor)})</span>` : ""}</p>`).join("");
   const imgs = q.imagens.map((i) => `<div class="p-img"><img src="${esc(i.src)}" alt="${esc(i.desc || "")}"></div>`).join("");
   const letra = (l) => (aj.caixaAlta ? l.toUpperCase() : l);
@@ -31,18 +32,19 @@ function questaoHtml(q, aj) {
     ? `<p class="p-alt p-vf">${v.linhas.map(linhaHtml).join(" ")} <span class="p-vfc"><b>V</b><b>F</b></span></p>`
     : `<p class="p-alt"><span class="p-par">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span> ${v.linhas.map(linhaHtml).join(" ")}</p>`).join("");
   const feito = aj.checkFeito ? `<p class="p-feito"><span class="p-caixa peq"></span>${aj.caixaAlta ? "TERMINEI" : "Terminei"}</p>` : "";
-  return `<section class="p-q${aj.bordaQuestao ? " borda" : ""}">${enun}${imgs}${alts}${itens}${vf}${linhas(q.linhasResposta)}${feito}</section>`;
+  const lado = compacto && !aj.caixasMarcar && !aj.coresOpcoes ? porLinha(q, aj.letra) : 1;   // alternativas curtas lado a lado (economiza papel)
+  return `<section class="p-q${aj.bordaQuestao ? " borda" : ""}">${enun}${imgs}${lado > 1 ? `<div class="p-lado" style="--lado:${lado}">${alts}</div>` : alts}${itens}${vf}${linhas(q.linhasResposta)}${feito}</section>`;
 }
 
 // Devolve as folhas (cada .p-folha vira uma página na impressão).
 export function papelHtml(m, cab) {
   const aj = m.aj;
-  const estilo = `--letra:${aj.letra}pt;--entre:${aj.entrelinhas * 1.2};--espaco:${aj.espacoLetras ? (aj.letra * 0.12).toFixed(1) + "pt" : "normal"};--img:${aj.imagensMaiores ? "15cm" : "9cm"}`;
+  const estilo = `--letra:${aj.letra}pt;--entre:${aj.entrelinhas * 1.2};--espaco:${aj.espacoLetras ? (aj.letra * 0.12).toFixed(1) + "pt" : "normal"};--img:${aj.imagensMaiores ? "12cm" : "7cm"}`;
   const topo = `${cabecalhoHtml(m, cab)}
     ${m.titulo ? `<h1 class="p-titulo">${esc(m.titulo)}</h1>` : ""}
     ${m.mensagem ? `<p class="p-msg">${esc(m.mensagem)}</p>` : ""}
     ${m.instrucoes.map((l) => `<p class="p-instr">${linhaHtml(l)}</p>`).join("")}`;
-  const folhas = m.paginas.map((pag, i) => `<div class="p-folha" style="${estilo}">${i === 0 ? topo : ""}${pag.map((q) => questaoHtml(q, aj)).join("")}</div>`);
+  const folhas = m.paginas.map((pag, i) => `<div class="p-folha" style="${estilo}">${i === 0 ? topo : ""}${pag.map((q) => questaoHtml(q, aj, !!cab?.compacto)).join("")}</div>`);
   if (!m.total) folhas[0] = `<div class="p-folha" style="${estilo}">${topo}<p class="p-vazio">Nenhuma questão escolhida.</p></div>`;
   if (m.orientacoes.length) folhas.push(`<div class="p-folha p-orient"><h2>Orientações para quem aplica a prova</h2><p class="p-sub">Esta folha não vai para o aluno.</p><ul>${m.orientacoes.map((o) => `<li>${esc(o)}</li>`).join("")}</ul></div>`);
   return folhas.join("");

@@ -12,7 +12,7 @@ export const PADRAO = {
   entrelinhas: 1.15,
   espacoLetras: false,   // espaço maior entre as letras
   caixaAlta: false,      // tudo em letra de forma maiúscula
-  porPagina: 0,          // 0 = livre; 1 ou 2 questões por página
+  porPagina: 0,          // não usado: as questões seguem uma depois da outra, sem folha só para uma (economiza papel)
   bordaQuestao: false,   // cada questão numa caixa
   destacarComandos: false, // negrito nos verbos de comando (leia, marque, circule...)
   frasesSeparadas: false,  // uma frase por linha
@@ -30,6 +30,9 @@ export const PADRAO = {
   questoes: null,        // null = todas; ou lista de ids escolhidos
   orientacoes: [],       // orientações para quem aplica (folha à parte)
 };
+
+// A prova original (sem adaptação), do jeito mais econômico: letra 12 e entrelinha simples.
+export const AJ_ORIGINAL = { ...structuredClone(PADRAO), letra: 12, entrelinhas: 1 };
 
 export const ORIENTACOES = {
   ledor: "Ler as questões em voz alta para o aluno (ledor), quantas vezes ele pedir.",
@@ -57,12 +60,12 @@ export const CORES = [
 export const ATALHOS = {
   tea: {
     nome: "TEA", cid: "F84 · 6A02",
-    aj: { letra: 16, porPagina: 1, bordaQuestao: true, destacarComandos: true, frasesSeparadas: true, alternativasMax: 3, caixasMarcar: true,
+    aj: { letra: 16, bordaQuestao: true, destacarComandos: true, frasesSeparadas: true, alternativasMax: 3, caixasMarcar: true,
       orientacoes: ["antecipar", "salaSeparada", "tempoExtra", "retomarInstrucoes"] },
   },
   tdah: {
     nome: "TDAH", cid: "F90 · 6A05",
-    aj: { porPagina: 2, bordaQuestao: true, destacarComandos: true, checkFeito: true,
+    aj: { bordaQuestao: true, destacarComandos: true, checkFeito: true,
       orientacoes: ["tempoExtra", "pausas", "sentarFrente", "retomarInstrucoes"] },
   },
   dislexia: {
@@ -72,18 +75,18 @@ export const ATALHOS = {
   },
   discalculia: {
     nome: "Discalculia", cid: "F81.2 · 6A03.2",
-    aj: { letra: 16, porPagina: 2, bordaQuestao: true, destacarComandos: true, linhasExtra: 2,
+    aj: { letra: 16, bordaQuestao: true, destacarComandos: true, linhasExtra: 2,
       orientacoes: ["materialConcreto", "tabuada", "tempoExtra", "ledor"] },
   },
   di: {
     nome: "Deficiência intelectual", cid: "F70–F79 · 6A00",
-    aj: { letra: 18, caixaAlta: true, porPagina: 1, bordaQuestao: true, destacarComandos: true, frasesSeparadas: true, alternativasMax: 2,
+    aj: { letra: 18, caixaAlta: true, bordaQuestao: true, destacarComandos: true, frasesSeparadas: true, alternativasMax: 2,
       caixasMarcar: true, vfCircular: true, imagensMaiores: true,
       orientacoes: ["ledor", "escriba", "tempoExtra", "materialConcreto", "retomarInstrucoes"] },
   },
   ansiedade: {
     nome: "Ansiedade", cid: "F41 · 6B00",
-    aj: { porPagina: 2, bordaQuestao: true, mensagemInicio: true,
+    aj: { bordaQuestao: true, mensagemInicio: true,
       orientacoes: ["salaSeparada", "pausas", "tempoExtra", "antecipar"] },
   },
   naoEscreve: {
@@ -186,8 +189,7 @@ export function montar(prova, ajParcial = {}) {
   });
 
   const paginas = [];
-  if (aj.porPagina > 0) for (let i = 0; i < questoes.length; i += aj.porPagina) paginas.push(questoes.slice(i, i + aj.porPagina));
-  else paginas.push(questoes);
+  paginas.push(questoes);           // sempre corrido: nada de uma questão por folha (economiza papel)
 
   const titulo = aj.caixaAlta ? maiusc(prova.titulo || "") : prova.titulo || "";
   const instrucoes = (prova.instrucoes || []).flatMap((x) => tratarTexto(x, aj));

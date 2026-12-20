@@ -228,7 +228,7 @@ textarea.resp { font-size: .85em; margin-top: 8px; clear: both; }
 }
 .p-folha p { margin: 0 0 .45em; }
 .p-cab { display: flex; gap: .45cm; align-items: center; border-bottom: 1px solid #888; padding-bottom: .25cm; margin-bottom: .2cm; letter-spacing: normal; }
-.p-logo { width: 3.2cm; max-height: 2.2cm; object-fit: contain; flex: none; }
+.p-logo { width: 3.2cm; max-height: 2.2cm; object-fit: contain; flex: none; filter: grayscale(1); }   /* logo em cinza: economiza tinta colorida */
 .p-cab-txt { flex: 1; }
 .p-escola { font-weight: 700; font-size: 1.12em; margin-bottom: .15em; }
 .p-nome { margin-bottom: .15em; }
@@ -236,15 +236,17 @@ textarea.resp { font-size: .85em; margin-top: 8px; clear: both; }
 .p-traco.longo { width: calc(100% - 4em); }
 .p-dados { font-size: max(9pt, calc(var(--letra, 14pt) - 2pt)); color: #333; }
 .p-dados .pt { margin: 0 .5em; color: #888; }
-.p-titulo { text-align: center; font-size: 1.2em; margin: .6cm 0 .4cm; }
+.p-titulo { text-align: center; font-size: 1.15em; margin: .3cm 0 .25cm; }
 .p-msg { border-top: 1px dashed #777; border-bottom: 1px dashed #777; padding: .2cm 0; font-weight: 700; margin: .2cm 0 .4cm !important; }
-.p-q { margin-top: .5cm; break-inside: avoid; }
-.p-q.borda { border: 1.6px solid #555; padding: .3cm .35cm; border-radius: 2px; }
+.p-q { margin-top: .3cm; break-inside: avoid; }
+.p-q.borda { border: 1px solid #777; padding: .25cm .3cm; border-radius: 2px; }
 .p-valor { font-size: .8em; }
 .p-img { text-align: center; margin: .2cm 0; }
 .p-img img { max-width: min(100%, var(--img, 9cm)); max-height: 12cm; }
 .p-alt, .p-item { padding-left: .64cm; }
 .p-alt { display: flex; gap: .3em; align-items: baseline; }
+.p-lado { display: grid; grid-template-columns: repeat(var(--lado), 1fr); }
+.p-lado .p-alt { margin: 0 0 .2em; }
 .p-par { white-space: nowrap; margin-right: .3em; }
 .p-caixa { display: inline-block; width: 1em; height: 1em; border: 2px solid #000; margin-right: .4em; flex: none; vertical-align: -.15em; }
 .p-caixa.peq { width: .9em; height: .9em; }
@@ -260,7 +262,7 @@ textarea.resp { font-size: .85em; margin-top: 8px; clear: both; }
 #impressao { display: none; }
 
 @media print {
-  @page { size: A4; margin: 2cm; }
+  @page { size: A4; margin: 1.27cm; }   /* margem estreita: economiza papel */
   #impressao .p-folha { width: auto; padding: 0; }
   body { background: #fff; padding: 0; }
   body.imprimindo > :not(#impressao) { display: none !important; }

@@ -17,7 +17,6 @@ export const GRUPOS = [
     { k: "caixaAlta", rot: "Tudo em letra maiúscula" },
   ] },
   { titulo: "Organização da folha", campos: [
-    { k: "porPagina", rot: "Questões por página", ops: [[0, "Livre"], [2, "2 por página"], [1, "1 por página"]] },
     { k: "bordaQuestao", rot: "Cada questão numa caixa" },
     { k: "checkFeito", rot: "Quadradinho \"Terminei\" em cada questão" },
     { k: "mensagemInicio", rot: "Mensagem tranquilizadora no começo" },
@@ -47,7 +46,7 @@ const dataBR = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const dataHora = (t) => (t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const hora = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-// Resumo curto de um perfil: "Letra 18 · 1 por página · Caixa alta..."
+// Resumo curto de um perfil: "Letra 18 · Caixa alta..."
 export function resumoAj(aj) {
   const r = GRUPOS.flatMap((g) => itensDoGrupo(g, aj));
   if (aj.orientacoes?.length) r.push(`${aj.orientacoes.length} orientaç${aj.orientacoes.length > 1 ? "ões" : "ão"} para quem aplica`);
@@ -104,6 +103,11 @@ export function telaInicio(E, turma) {
       <label class="botao grande" for="arquivoWord">${icone("word")} Abrir prova do Word</label>
       <button class="botao claro" data-acao="prova-branco">${icone("mais")} Começar em branco</button>
     </div>
+    <details class="passo"><summary>A prova está no Google Drive?</summary>
+      <ol><li>Abra a prova no app do Google Docs.</li>
+        <li>Toque nos 3 pontinhos &gt; Compartilhar e exportar &gt; Salvar como Word (.docx).</li>
+        <li>Volte aqui, toque em "Abrir prova do Word" e escolha o arquivo novo, na pasta do Drive.</li></ol>
+      <p class="dica">Depois de adaptar, toque em "Word" e escolha "Drive" para guardar a prova pronta de volta lá.</p></details>
     ${falta ? `<p class="lembrete">${icone("ajustes")} <span>Coloque o nome e a logo do colégio em <a href="#provas-ajustes">Ajustes</a>. Eles entram no cabeçalho de todas as provas.</span></p>` : ""}
   </section>
   <h2>Suas provas ${provas.length ? `<small>${provas.length}</small>` : ""}</h2>
@@ -117,6 +121,8 @@ export function telaInicio(E, turma) {
       <div class="prova-bts">
         <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Adaptar para outro aluno" : "Adaptar"}</a>
         <a class="botao claro" href="#prova-editar/${p.id}">${icone("editar")} Revisar</a>
+        <button class="botao claro" data-acao="original-word" data-id="${p.id}">${icone("word")} Word</button>
+        <button class="botao claro" data-acao="original-pdf" data-id="${p.id}">${icone("imprimir")} PDF</button>
         ${botoesAprovacao(E, p, p.adaptadas?.some((a) => !a.nova))}
       </div>
       ${listaAdaptadas(E, p, turma)}
@@ -181,7 +187,7 @@ function questaoEditor(q, i, total) {
         `<label class="certa" title="Correta"><input type="radio" name="certa-${q.id}" data-acao="certa" data-i="${k}"${a.correta ? " checked" : ""}><span class="oculto">Correta</span></label>`)).join("")}
       <button class="botao mini claro" data-acao="sub-mais" data-sub="alternativas">${icone("mais")} Alternativa</button></div>`;
   } else if (q.tipo === "vf") {
-    corpo = `<div class="sub"><p class="sub-tit">Frases para V ou F <span class="dica">escolha V ou F em cada uma (é o gabarito, para o app corrigir)</span></p>
+    corpo = `<div class="sub"><p class="sub-tit">Frases para V ou F <span class="dica">escolha V ou F em cada uma, se quiser (é o gabarito)</span></p>
       ${(q.itensVF || []).map((v, k) => linhaLista("( )", v.texto, `data-sub="itensVF" data-i="${k}"`,
         `<select class="vf-certa" data-sub="itensVF" data-i="${k}" data-campo="certa" aria-label="Resposta certa da frase ${k + 1}"><option value="">?</option><option value="V"${v.certa === "V" ? " selected" : ""}>V</option><option value="F"${v.certa === "F" ? " selected" : ""}>F</option></select>`)).join("")}
       <button class="botao mini claro" data-acao="sub-mais" data-sub="itensVF">${icone("mais")} Frase</button></div>`;
@@ -251,6 +257,11 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   <div class="entre"><button class="botao mini claro" data-acao="q-mais" data-depois="">${icone("mais")} Questão no começo</button></div>
   ${p.questoes.map((q, i) => questaoEditor(q, i, p.questoes.length)).join("")}
   ${p.aprovacao ? "" : painelAprovacao(E, p, colar)}
+  <section class="cartao">
+    <h3>A prova original, sem adaptação</h3>
+    <p class="dica">Para guardar no Drive ou mandar para quem imprime.</p>
+    <div class="linha-bts"><button class="botao" data-acao="original-word" data-id="${p.id}">${icone("word")} Baixar Word</button><button class="botao claro" data-acao="original-pdf" data-id="${p.id}">${icone("imprimir")} Imprimir ou PDF</button></div>
+  </section>
   <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a></div>
   <div class="rodape-tela"><button class="botao claro perigo-texto" data-acao="prova-apagar" data-id="${p.id}">${icone("lixo")} Apagar esta prova</button></div>`;
 }

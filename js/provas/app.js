@@ -6,7 +6,7 @@
 import { carregar, salvar, vazio, normalizar, hojeISO, encolherImagem, bytesDaImagem } from "./dados.js";
 import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
-import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
+import { PADRAO, AJ_ORIGINAL, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
 import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink, alvoAprov, COM_DIRECAO, COM_LINK } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
@@ -248,7 +248,7 @@ function baixarArquivo(nome, blob) {
 function wordNormal(p) {
   const pm = paraMontar(p);
   pm.questoes = pm.questoes.map((q) => ({ ...q, imagens: q.imagens.map(bytesDaImagem) }));
-  const bytes = gerarDocx(montar(pm, p.adaptacao ? { ...structuredClone(PADRAO), ...p.adaptacao.aj } : structuredClone(PADRAO)), { ...cabecalho(p), logo: E.logo ? bytesDaImagem(E.logo) : null });
+  const bytes = gerarDocx(montar(pm, p.adaptacao ? { ...structuredClone(PADRAO), ...p.adaptacao.aj } : structuredClone(AJ_ORIGINAL)), { ...cabecalho(p), logo: E.logo ? bytesDaImagem(E.logo) : null, compacto: !p.adaptacao });
   return new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
 // Nome da adaptação: o que a professora escreveu, ou o aluno.
@@ -268,12 +268,14 @@ function baixarWord(p, ad) {
   entregar(nomeArq(p, ad) + ".docx", new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
 }
 
-function imprimir(p, ad) {
-  const s = sessaoDe(ad);
-  const m = montar(paraMontar(p), s.aj);
-  document.getElementById("impressao").innerHTML = papelHtml(m, cabecalho(p));
+function imprimir(p, ad) { imprimirCom(p, sessaoDe(ad).aj, nomeArq(p, ad)); }
+// A prova original (sem adaptação): é a que vai para o Drive.
+const nomeOriginal = (p) => `${p.nome || p.titulo || "prova"}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+function imprimirCom(p, aj, nome, compacto = false) {
+  const m = montar(paraMontar(p), aj);
+  document.getElementById("impressao").innerHTML = papelHtml(m, { ...cabecalho(p), compacto });
   const t = document.title;
-  document.title = nomeArq(p, ad);                  // vira o nome do PDF
+  document.title = nome;                            // vira o nome do PDF
   document.body.classList.add("imprimindo");               // só a folha da prova sai na impressão
   addEventListener("afterprint", () => { document.title = t; document.body.classList.remove("imprimindo"); }, { once: true });
   setTimeout(() => print(), 50);
@@ -625,6 +627,8 @@ document.addEventListener("click", async (e) => {
       if (ad?.nova && acao !== "enviar-treino") { delete ad.nova; guardar(); }   // usou: fica na lista
   }
   switch (acao) {
+    case "original-word": { const po = E.provas.find((x) => x.id === b.dataset.id); return po && entregar(nomeOriginal(po) + ".docx", wordNormal(po)); }
+    case "original-pdf": { const po = E.provas.find((x) => x.id === b.dataset.id); return po && imprimirCom(po, structuredClone(AJ_ORIGINAL), nomeOriginal(po), true); }
     case "baixar-word": return ad && baixarWord(pAd, ad);
     case "imprimir": return ad && imprimir(pAd, ad);
     case "enviar-link": return ad && enviarLink(pAd, ad, b);
