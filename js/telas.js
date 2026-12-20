@@ -269,7 +269,7 @@ export function telaTurma(E, t) {
       <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
       ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
     </div>
-    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam na aba Ajustes.</p>
+    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (o botão redondo no topo do Início).</p>
   </section>`;
 }
 

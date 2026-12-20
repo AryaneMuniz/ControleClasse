@@ -62,8 +62,9 @@
 .botao:disabled { opacity: .35; cursor: default; }
 
 /* Abas de dentro da área Provas */
-.subnav { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; }
-.subnav a { text-decoration: none; font-weight: 700; color: var(--azul); padding: 8px 14px; border-radius: 999px; border: 1.5px solid var(--borda); background: var(--folha); }
+.subnav { display: flex; gap: 6px; margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.subnav::-webkit-scrollbar { display: none; }
+.subnav a { flex: none; white-space: nowrap; text-decoration: none; font-weight: 700; font-size: 15px; color: var(--azul); padding: 7px 13px; border-radius: 999px; border: 1.5px solid var(--borda); background: var(--folha); }
 .subnav a[aria-current=page] { background: var(--azul-forte); color: #fff; border-color: var(--azul-forte); }
 
 /* Campos dentro da área Provas (a Chamada dá a todo label/input um jeito próprio) */
@@ -142,9 +143,10 @@ body[data-area=provas] main a.botao.claro { color: var(--azul); }
 .saidas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .avisos { background: var(--pv1); border-radius: 12px; padding: 8px 14px; margin-bottom: 12px; }
 .avisos p { margin: 6px 0; }
-.previa { max-height: calc(100dvh - 170px); overflow: auto; background: var(--pv2); border-radius: var(--raio); padding: 14px 0; }
-@media (max-width: 900px) { .previa { max-height: 70dvh; } }
-.previa .p-folha { zoom: var(--zoom, 1); margin: 0 auto 14px; box-shadow: 0 4px 18px -8px rgb(0 0 0 / .4); }
+/* só a prévia da prova (no Adaptar); a .previa da Chamada (Ajustes > "Como fica") é outra */
+.previa-col .previa { max-height: calc(100dvh - 170px); overflow: auto; background: var(--pv2); border-radius: var(--raio); padding: 14px 0; }
+@media (max-width: 900px) { .previa-col .previa { max-height: 70dvh; } }
+.previa-col .previa .p-folha { zoom: var(--zoom, 1); margin: 0 auto 14px; box-shadow: 0 4px 18px -8px rgb(0 0 0 / .4); }
 
 /* ---------- Perfis e ajustes ---------- */
 .perfil-topo { display: flex; gap: 8px; }
