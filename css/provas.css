@@ -358,3 +358,9 @@ body.so-direcao main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0
 .adaptada-bts { display: flex; gap: 6px; flex-wrap: wrap; }
 .adaptada-bts .botao { padding: 6px 10px; font-size: 14px; min-height: 36px; }
 .sub-h1 { display: block; font-size: 16px; font-weight: 600; color: var(--azul); margin-top: 2px; }
+
+/* Adaptar: grupos fechados mostram o que está marcado */
+.grupo-aj > summary h3 { margin: 0; }
+.grupo-aj > summary .dica { display: block; margin-top: 2px; font-size: 14px; }
+.grupo-aj > summary > span { min-width: 0; }
+.grupo-aj:not([open]) { padding-top: 12px; padding-bottom: 12px; }

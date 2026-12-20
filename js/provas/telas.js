@@ -48,14 +48,19 @@ const hora = (t) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", m
 
 // Resumo curto de um perfil: "Letra 18 · 1 por página · Caixa alta..."
 export function resumoAj(aj) {
+  const r = GRUPOS.flatMap((g) => itensDoGrupo(g, aj));
+  if (aj.orientacoes?.length) r.push(`${aj.orientacoes.length} orientaç${aj.orientacoes.length > 1 ? "ões" : "ão"} para quem aplica`);
+  return r.join(" · ") || "Sem adaptações";
+}
+// O que está marcado num grupo (para o resumo e para o título do grupo fechado).
+function itensDoGrupo(g, aj) {
   const r = [];
-  for (const g of GRUPOS) for (const c of g.campos) {
+  for (const c of g.campos) {
     const v = aj[c.k];
     if (c.ops) { const op = c.ops.find(([x]) => x === v); if (op && v && !(c.k === "letra" && v === 14) && !(c.k === "entrelinhas" && v === 1.15) && !(c.k === "vozVel" && v === 0.9)) r.push(c.k === "vozVel" ? `Voz ${op[1].toLowerCase()}` : c.k === "letra" ? `Letra ${v}` : c.k === "entrelinhas" ? `Entrelinhas ${op[1].toLowerCase()}` : c.k === "alternativasMax" ? `Alternativas: ${op[1].toLowerCase()}` : c.k === "linhasExtra" ? `${op[1]} linhas` : op[1]); }
     else if (v) r.push(c.rot);
   }
-  if (aj.orientacoes?.length) r.push(`${aj.orientacoes.length} orientaç${aj.orientacoes.length > 1 ? "ões" : "ão"} para quem aplica`);
-  return r.join(" · ") || "Sem adaptações";
+  return r;
 }
 
 // ---------- Início ----------
@@ -110,7 +115,7 @@ export function telaInicio(E, turma) {
       <div class="prova-bts">
         <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Adaptar para outro aluno" : "Adaptar"}</a>
         <a class="botao claro" href="#prova-editar/${p.id}">${icone("editar")} Revisar</a>
-        ${botoesAprovacao(E, p)}
+        ${botoesAprovacao(E, p, p.adaptadas?.some((a) => !a.nova))}
       </div>
       ${listaAdaptadas(E, p, turma)}
     </li>`).join("")}</ul>`
@@ -124,10 +129,10 @@ function seloAprovacao(p) {
   if (!a) return "";
   return `<p class="selo-aprov selo-${a.status}">${SITUACAO[a.status]}${a.versao > 1 ? ` · versão ${a.versao}` : ""}${a.mudou ? " · mudou depois de aprovada" : ""}</p>`;
 }
-function botoesAprovacao(E, p) {
+function botoesAprovacao(E, p, temAdaptadas = false) {
   const a = situacao(p);
   if (a?.status === "aprovada" && !a.mudou) return "";
-  const rot = a ? "Pedir de novo" : "Pedir aprovação";
+  const rot = (a ? "Pedir de novo" : "Pedir aprovação") + (temAdaptadas ? " da original" : "");
   // Aguardando: o que importa é receber a resposta (pedir de novo fica no Revisar).
   if (a?.status === "aguardando") return `<button class="botao claro" data-acao="colar-devolutiva" data-id="${p.id}">${icone("check")} Colar a resposta da direção</button>`;
   return (E.emailDirecao ? `<button class="botao claro" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${rot}</button>`
@@ -258,6 +263,9 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
   const perfil = E.alunos.find((a) => a.id === s.alunoId);
   const escolhidas = aj.questoes;
   const outras = (p.adaptadas || []).filter((x) => x !== ad && !x.nova);
+  // Grupo que abre e fecha; fechado mostra o que está marcado. Fica aberto entre os redesenhos.
+  const grupo = (titulo, resumo, corpo) => `<details class="cartao secao grupo-aj" data-grupo="${esc(titulo)}"${s.abertos?.has(titulo) ? " open" : ""}>
+    <summary><span><h3>${titulo}</h3><span class="dica">${esc(resumo)}</span></span></summary>${corpo}</details>`;
   const quem = ad.nome?.trim() || (perfil ? nomeDo(perfil, turma) : s.quem || "");
   // Quem pode receber: alunos com adaptações guardadas e QUALQUER aluno da turma (escolhe as adaptações na hora).
   const comPerfil = [...E.alunos].sort((a, b) => nomeDo(a, turma).localeCompare(nomeDo(b, turma), "pt-BR"));
@@ -273,7 +281,8 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
     <div class="controles">
       <section class="cartao">
         <h3>1. Para quem é</h3>
-        <label class="op-sel"><span>Aluno</span><select id="perfilSel"><option value="">Nenhum (só as adaptações)</option>${semPerfil.length ? `<optgroup label="Turma ${esc(turma.nome)}">${semPerfil.map((x) => `<option value="c:${x.id}"${!s.alunoId && x.id === s.classeId ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</optgroup>` : ""}${comPerfil.length ? `<optgroup label="Com adaptações guardadas">${comPerfil.map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</optgroup>` : ""}${!s.alunoId && s.classeId && !semPerfil.some((x) => x.id === s.classeId) ? `<option value="c:${s.classeId}" selected>${esc(s.quem)}</option>` : ""}</select></label>
+        <label class="op-sel"><span>Aluno</span><select id="perfilSel"><option value="">Nenhum (só as adaptações)</option>${semPerfil.length ? `<optgroup label="Turma ${esc(turma.nome)}">${semPerfil.map((x) => `<option value="c:${x.id}"${!s.alunoId && x.id === s.classeId ? " selected" : ""}>${esc(x.nome)}</option>`).join("")}</optgroup>` : ""}${comPerfil.length ? `<optgroup label="Com adaptações guardadas">${comPerfil.map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</optgroup>` : ""}${!s.alunoId && s.classeId && !semPerfil.some((x) => x.id === s.classeId) ? `<option value="c:${s.classeId}" selected>${esc(s.quem)}</option>` : ""}<option value="outro"${s.outro ? " selected" : ""}>Outro (não está na turma)</option></select></label>
+        ${s.outro ? `<label class="op-sel"><span>Nome ou apelido</span><input type="text" id="quemOutro" value="${esc(s.quem || "")}" maxlength="40" placeholder="Ex.: Ana"></label>` : ""}
         <p class="dica">Escolha qualquer aluno e marque as adaptações que ele precisa, mesmo que nunca tenha sido adaptado antes. Quem tem adaptações guardadas já vem com elas marcadas.</p>
         <p class="sub-tit">Atalhos (marcam as adaptações que costumam ajudar)</p>
         <div class="chips">${Object.entries(ATALHOS).map(([k, a]) => `<button class="chip" data-atalho="${k}" aria-pressed="${s.atalhos.includes(k)}">${esc(a.nome)}<small>${esc(a.cid)}</small></button>`).join("")}</div>
@@ -282,28 +291,16 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
         <p class="dica">Para um grupo de alunos com as mesmas adaptações. Para um aluno só, não precisa.</p>
       </section>
       <p class="passo-tit">2. Marque as adaptações <button class="botao claro so-celular" data-acao="ver-previa">${icone("olho")} Ver como fica</button></p>
-      ${GRUPOS.map((g) => `<section class="cartao"><h3>${g.titulo}</h3>${g.campos.map((c) => campoAj(c, aj)).join("")}</section>`).join("")}
-      <section class="cartao">
-        <h3>Questões que entram</h3>
-        <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>
-      </section>
-      <section class="cartao">
-        <h3>Orientações para quem aplica</h3>
+      ${GRUPOS.map((g) => { const marc = itensDoGrupo(g, aj); return grupo(g.titulo, marc.length ? marc.join(" · ") : "Nada marcado", g.campos.map((c) => campoAj(c, aj)).join("")); }).join("")}
+      ${grupo("Questões que entram", escolhidas ? `${escolhidas.length} de ${p.questoes.length}` : `Todas (${p.questoes.length})`, `
+        <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>`)}
+      ${grupo("Orientações para quem aplica", aj.orientacoes.length ? `${aj.orientacoes.length} marcada${aj.orientacoes.length > 1 ? "s" : ""}` : "Nenhuma", `
         <p class="dica">Saem numa folha à parte, que não vai para o aluno.</p>
-        ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}
-      </section>
-      <section class="cartao">
-        <h3>Guardar no perfil do aluno <small class="dica">(opcional)</small></h3>
-        <p class="dica">Para a próxima prova dele já vir com estas adaptações marcadas.</p>
-        ${perfil ? `<button class="botao claro" data-acao="perfil-atualizar">${icone("check")} Atualizar as adaptações de ${esc(nomeDo(perfil, turma))}</button><p class="dica">Ou guarde para outro aluno:</p>` : ""}
-        ${turma?.alunos.length ? `<label class="op-sel"><span>Aluno da turma ${esc(turma.nome)}</span><select id="alunoTurma"><option value="">Escolha o aluno</option>${turma.alunos.filter((a) => a.ativo !== false).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((a) => `<option value="${a.id}"${a.id === s.classeId ? " selected" : ""}>${esc(a.nome)}${E.alunos.some((x) => x.classeId === a.id) ? " (já tem)" : ""}</option>`).join("")}</select></label>
-        <p class="dica">Ou, se não for da turma, um apelido:</p>` : ""}
-        <div class="salvar-perfil"><input type="text" id="apelidoNovo" placeholder="Apelido ou iniciais do aluno" maxlength="40" aria-label="Apelido do aluno"><button class="botao" data-acao="perfil-salvar">Guardar adaptações</button></div>
-        <p class="dica">Fica só o aluno e as adaptações escolhidas, neste aparelho. Nenhum diagnóstico é salvo. No link da prova vai só o primeiro nome.</p>
-      </section>
+        ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}`)}
       <section class="cartao salvar-adapt">
         <h3>3. Pronto?</h3>
         <p class="dica">Ao salvar, esta adaptação vira um item na lista, embaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}, e você pede a aprovação dela à direção (cada adaptada tem a sua).</p>
+        ${perfil || s.classeId || (s.outro && s.quem) ? `<p class="dica">As adaptações também ficam guardadas para ${esc(perfil ? nomeDo(perfil, turma) : s.quem)}: na próxima prova, é só escolher o nome que elas já vêm marcadas.</p>` : ""}
         <button class="botao grande" data-acao="adapt-salvar">${icone("check")} Salvar adaptação</button>
       </section>
       ${ad.nova ? "" : painelAprovacao(E, alvo, abrirColar)}

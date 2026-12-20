@@ -85,7 +85,8 @@ function limparNovas() {
   if (mudou) guardar();
 }
 function sessaoDe(ad) {
-  return (sessao[ad.id] ||= { aj: { ...structuredClone(PADRAO), ...(ad.aj || {}) }, atalhos: [], alunoId: ad.alunoId || "", classeId: ad.classeId || "", quem: ad.quem || "" });
+  return (sessao[ad.id] ||= { aj: { ...structuredClone(PADRAO), ...(ad.aj || {}) }, atalhos: [], alunoId: ad.alunoId || "", classeId: ad.classeId || "", quem: ad.quem || "",
+    outro: !!(ad.quem && !ad.classeId && !ad.alunoId), abertos: new Set() });
 }
 // Guarda o que está na tela na adaptação.
 // classeId/quem: aluno da turma escolhido na hora, sem adaptações guardadas antes.
@@ -634,7 +635,17 @@ document.addEventListener("click", async (e) => {
     case "ver-previa": document.querySelector(".previa-col")?.scrollIntoView({ behavior: "smooth" }); return;
     case "adapt-salvar": {
       if (!ad) return;
-      guardarAd(ad, sessaoDe(ad)); guardar(true);
+      const s = sessaoDe(ad);
+      if (s.outro && !s.quem.trim()) { avisar("Escreva o nome ou apelido do aluno (ou escolha Nenhum)."); document.getElementById("quemOutro")?.focus(); return; }
+      // Guarda também no perfil do aluno: na próxima prova as adaptações já vêm marcadas.
+      const { questoes, ...ajPerfil } = s.aj;
+      let al = E.alunos.find((a) => a.id === s.alunoId) || (s.classeId && E.alunos.find((a) => a.classeId === s.classeId));
+      if (!al && (s.classeId || s.outro)) {
+        al = { id: novoId(), apelido: s.classeId ? primeiro(s.quem) : s.quem.trim(), aj: {}, ...(s.classeId ? { classeId: s.classeId } : {}) };
+        E.alunos.push(al);
+      }
+      if (al) { al.aj = structuredClone(ajPerfil); s.alunoId = al.id; s.classeId = ""; s.quem = ""; s.outro = false; }
+      guardarAd(ad, s); guardar(true);
       avisar(`Adaptação salva${rotuloAd(ad) ? ` (${rotuloAd(ad)})` : ""}. Está na lista, embaixo da prova.`);
       return navegar("#provas");
     }
@@ -748,6 +759,7 @@ document.addEventListener("input", (e) => {
   if (t.dataset.e) { E[t.dataset.e] = t.value; guardar(); return; }
   if (t.dataset.apelido) { const al = E.alunos.find((a) => a.id === t.dataset.apelido); if (al) { al.apelido = t.value; guardar(); } return; }
   if (!p) return;
+  if (t.id === "quemOutro") { const ad = adAtual(p); if (ad) { const s = sessaoDe(ad); s.quem = t.value.slice(0, 40); guardarAd(ad, s); } return; }
   if (t.id === "adNome") { const ad = adAtual(p); if (ad) { ad.nome = t.value.slice(0, 40); delete ad.nova; guardar(); } return; }
   if (t.dataset.p) {
     if (t.dataset.p === "instrucoes") p.instrucoes = t.value.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -813,7 +825,9 @@ document.addEventListener("change", async (e) => {
   const s = sessaoDe(ad);
   if (t.id === "validadeSel") { p.validade = t.value; guardar(); return; }
   if (t.id === "perfilSel") {
-    if (t.value.startsWith("c:")) {               // aluno da turma sem adaptações guardadas: escolhe agora
+    s.outro = t.value === "outro";
+    if (s.outro) { s.alunoId = ""; s.classeId = ""; s.quem = ""; }       // fora da turma: escreve o nome
+    else if (t.value.startsWith("c:")) {          // aluno da turma sem adaptações guardadas: escolhe agora
       const id = t.value.slice(2);
       s.alunoId = ""; s.classeId = id; s.quem = ctx.turma()?.alunos.find((a) => a.id === id)?.nome || "";
     } else {                                      // aluno com adaptações guardadas: elas vêm junto
@@ -836,6 +850,16 @@ document.addEventListener("change", async (e) => {
   guardarAd(ad, s);
   redesenhar();
 });
+
+// Grupos do Adaptar que a professora abriu continuam abertos quando a tela redesenha.
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!naArea() || !d.classList?.contains("grupo-aj")) return;
+  const ad = adAtual(provaAtual());
+  if (!ad) return;
+  const ab = sessaoDe(ad).abertos;
+  d.open ? ab.add(d.dataset.grupo) : ab.delete(d.dataset.grupo);
+}, true);
 
 // ---------- começar (chamado pelo app principal) ----------
 // Devolve true se a tela já foi desenhada aqui (link de prova, resposta, pedido ou devolutiva).
