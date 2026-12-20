@@ -14,6 +14,7 @@ const app = document.getElementById("app");
 const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
 let perRef = hojeISO();                 // dia de referência do período das estatísticas
 let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" escolhidas
+let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
@@ -46,7 +47,7 @@ function desenhar() {
     tela === "config" ? telaConfig(E) :
     tela === "inicio" ? telaInicio(E, t, hoje, per(), rel) :
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
-    tela === "chamada" ? telaChamada(E, t, dia, hoje) :
+    tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
     tela === "ajustes" ? telaAjustes(E) :
     telaTurma(E, t);
@@ -131,7 +132,14 @@ const acoes = {
     location.hash = alunos.length ? "#inicio" : "#turma";
     desenhar();
   },
-  irDia(b) { dia = b.dataset.dia; desenhar(); },
+  irDia(b) { dia = b.dataset.dia; if (b.closest(".calendario")) calMes = null; desenhar(); },
+  calAbrir() { calMes = calMes ? null : dia.slice(0, 7); desenhar(); },
+  calMes(b) {
+    const [a, m] = calMes.split("-").map(Number);
+    const d = new Date(a, m - 1 + Number(b.dataset.n), 1);
+    calMes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    desenhar();
+  },
   todosPresentes() {
     for (const a of turma().alunos) if (a.ativo !== false) { const r = reg(a.id); if (!r.p) Object.assign(r, { p: true, f: !OBS_FIXAS.includes(r.o) }); }
     guardar(); desenhar();

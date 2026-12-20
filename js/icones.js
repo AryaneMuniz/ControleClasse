@@ -9,6 +9,7 @@ const D = {
   cima: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   esq: '<path d="M15 5l-7 7 7 7"/>',
   dir: '<path d="M9 5l7 7-7 7"/>',
+  calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   ajustes: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   baixar: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 20h14"/>',
 };

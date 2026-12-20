@@ -312,3 +312,19 @@ td a { color: var(--azul); font-weight: 700; }
 .aviso-aluno span { color: var(--apagado); font-weight: 600; font-size: 15px; }
 .por-obs { margin: 12px 0 4px; border: 1.5px dashed var(--borda); border-radius: 10px; padding: 8px 12px; }
 .por-obs summary { font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+
+/* ---------- Calendário da Chamada ---------- */
+.bt-cal { margin-top: 10px; }
+.calendario { margin-top: 12px; border: 1.5px solid var(--borda); border-radius: 12px; padding: 10px; max-width: 420px; }
+.cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cal-topo strong { font-size: 17px; }
+.icone-cal { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--azul); border-radius: 50%; cursor: pointer; }
+.icone-cal:disabled { opacity: .3; cursor: default; }
+.icone-cal svg { width: 22px; height: 22px; }
+.cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-sem { font-size: 12px; font-weight: 800; color: var(--apagado); padding: 2px 0; }
+.cal-grade button, .cal-grade .futuro { aspect-ratio: 1; min-height: 38px; display: grid; place-items: center; border-radius: 9px; font: 700 15px "Nunito", sans-serif; border: 2px solid transparent; background: none; color: inherit; cursor: pointer; padding: 0; }
+.cal-grade .futuro { color: var(--apagado); opacity: .45; cursor: default; }
+.cal-grade button.feito { background: var(--azul); color: var(--folha); }
+.cal-grade button.hoje { border-color: var(--apagado); }
+.cal-grade button.atual { border-color: var(--margem); }

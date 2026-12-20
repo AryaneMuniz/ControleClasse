@@ -59,7 +59,35 @@ function opcoesObs(E, o) {
     `<option value="${OUTRA}"${o === OUTRA ? " selected" : ""}>Outra (escrever)</option>`;
 }
 
-export function telaChamada(E, t, dia, hoje) {
+// Calendário do mês: dias com chamada marcados; toque para abrir o dia.
+const MESES_NOME = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+function calendario(E, t, dia, hoje, mes) {
+  const [a, m] = mes.split("-").map(Number);
+  const feitos = new Set(diasComChamada(E, t.id));
+  const primeiro = new Date(a, m - 1, 1).getDay();
+  const total = new Date(a, m, 0).getDate();
+  const casas = [];
+  for (let i = 0; i < primeiro; i++) casas.push(`<span></span>`);
+  for (let d = 1; d <= total; d++) {
+    const iso = `${mes}-${String(d).padStart(2, "0")}`;
+    const cls = [feitos.has(iso) && "feito", iso === dia && "atual", iso === hoje && "hoje"].filter(Boolean).join(" ");
+    casas.push(iso > hoje ? `<span class="futuro">${d}</span>`
+      : `<button class="${cls}" data-acao="irDia" data-dia="${iso}" aria-label="${dataBR(iso)}${feitos.has(iso) ? ", tem chamada" : ""}">${d}</button>`);
+  }
+  const noMes = [...feitos].filter((d) => d.startsWith(mes)).length;
+  return `
+    <div class="calendario">
+      <div class="cal-topo">
+        <button class="icone-cal" data-acao="calMes" data-n="-1" aria-label="Mês anterior">${icone("esq")}</button>
+        <strong>${MESES_NOME[m - 1]} de ${a}</strong>
+        <button class="icone-cal" data-acao="calMes" data-n="1" aria-label="Próximo mês"${mes >= hoje.slice(0, 7) ? " disabled" : ""}>${icone("dir")}</button>
+      </div>
+      <div class="cal-grade">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<span class="cal-sem">${x}</span>`).join("")}${casas.join("")}</div>
+      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Os dias em azul têm chamada; toque em um dia para abrir.</p>
+    </div>`;
+}
+
+export function telaChamada(E, t, dia, hoje, cal = null) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
   const anteriores = diasComChamada(E, t.id).filter((d) => d !== dia).slice(0, 5);
@@ -70,7 +98,9 @@ export function telaChamada(E, t, dia, hoje) {
       <span class="semana">${diaSemana(dia)}</span>
       ${dia !== hoje ? `<button class="chip" data-acao="irDia" data-dia="${hoje}">Voltar para hoje</button>` : ""}
     </div>
-    ${anteriores.length ? `<div class="anteriores"><span>Chamadas anteriores:</span>${anteriores.map((d) => `<button class="chip" data-acao="irDia" data-dia="${d}">${dataBR(d).slice(0, 5)}</button>`).join("")}</div>` : ""}`;
+    ${anteriores.length ? `<div class="anteriores"><span>Chamadas anteriores:</span>${anteriores.map((d) => `<button class="chip" data-acao="irDia" data-dia="${d}">${dataBR(d).slice(0, 5)}</button>`).join("")}</div>` : ""}
+    <button class="chip bt-cal" data-acao="calAbrir" aria-expanded="${cal ? "true" : "false"}">${icone("calendario")} ${cal ? "Fechar calendário" : "Calendário"}</button>
+    ${cal ? calendario(E, t, dia, hoje, cal) : ""}`;
 
   if (!lista.length) return `<section class="folha">${topo}<div class="vazio"><h2>A turma ${esc(t.nome)} ainda não tem alunos</h2><a class="botao" href="#turma">Adicionar alunos</a></div></section>`;
 
