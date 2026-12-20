@@ -60,7 +60,7 @@ test("gera o Word e ele volta a ser lido", async () => {
   const textos = volta.blocos.map((b) => b.texto);
   assert.ok(textos.some((t) => t.includes("Escola Exemplo")));
   assert.ok(textos.some((t) => t.startsWith("1. ") && t.includes("Observe")));
-  assert.ok(textos.some((t) => t.includes("Orientações para quem aplica")));
+  assert.ok(!textos.some((t) => t.includes("Orientações para quem aplica")), "as orientações não vão para o Word");
   assert.equal(volta.blocos.filter((b) => b.imagens.length).length, 1);
   assert.ok(!textos.some((t) => t.includes("Galinha"))); // TEA: máx. 3 alternativas, sai a última errada
 });

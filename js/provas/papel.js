@@ -46,6 +46,6 @@ export function papelHtml(m, cab) {
     ${m.instrucoes.map((l) => `<p class="p-instr">${linhaHtml(l)}</p>`).join("")}`;
   const folhas = m.paginas.map((pag, i) => `<div class="p-folha" style="${estilo}">${i === 0 ? topo : ""}${pag.map((q) => questaoHtml(q, aj, !!cab?.compacto)).join("")}</div>`);
   if (!m.total) folhas[0] = `<div class="p-folha" style="${estilo}">${topo}<p class="p-vazio">Nenhuma questão escolhida.</p></div>`;
-  if (m.orientacoes.length) folhas.push(`<div class="p-folha p-orient"><h2>Orientações para quem aplica a prova</h2><p class="p-sub">Esta folha não vai para o aluno.</p><ul>${m.orientacoes.map((o) => `<li>${esc(o)}</li>`).join("")}</ul></div>`);
+  // As orientações para quem aplica ficam só no app (economiza uma folha).
   return folhas.join("");
 }

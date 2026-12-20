@@ -313,7 +313,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
       ${grupo("Questões que entram", escolhidas ? `${escolhidas.length} de ${p.questoes.length}` : `Todas (${p.questoes.length})`, `
         <div class="q-escolha">${p.questoes.map((q, i) => `<label class="op"><input type="checkbox" data-qsel="${q.id}"${!escolhidas || escolhidas.includes(q.id) ? " checked" : ""}><span><b>${i + 1}.</b> ${esc((q.enunciado || "").replace(/\*\*/g, "").slice(0, 70))}${(q.enunciado || "").length > 70 ? "..." : ""}</span></label>`).join("")}</div>`)}
       ${grupo("Orientações para quem aplica", aj.orientacoes.length ? `${aj.orientacoes.length} marcada${aj.orientacoes.length > 1 ? "s" : ""}` : "Nenhuma", `
-        <p class="dica">Saem numa folha à parte, que não vai para o aluno.</p>
+        <p class="dica">Ficam só aqui no app, para você consultar: não saem no Word nem no PDF (economiza uma folha).</p>
         ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}`)}
       <section class="cartao salvar-adapt">
         <h3>3. Pronto?</h3>

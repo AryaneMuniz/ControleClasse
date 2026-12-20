@@ -131,12 +131,7 @@ export function gerarDocx(m, { escola = "", professora = "", disciplina = "", se
     }
   });
 
-  if (m.orientacoes.length) {
-    corpo.push(quebraPagina);
-    corpo.push(par(run("Orientações para quem aplica a prova", { b: true, tam: 28 }), { junto: false, depois: 120 }));
-    corpo.push(par(run("Esta folha não vai para o aluno.", { tam: 22 }), { junto: false, depois: 200 }));
-    for (const o of m.orientacoes) corpo.push(par(run("•  ") + run(o), { junto: false, recuo: 360 }));
-  }
+  // As orientações para quem aplica ficam só no app: não gastam uma folha a mais na impressão.
 
   const letras = aj.espacoLetras ? `<w:spacing w:val="${Math.round(aj.letra * 0.12 * 20)}"/>` : "";
   const estilos = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
