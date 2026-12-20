@@ -4,7 +4,7 @@ import { icone } from "./icones.js";
 import { ATALHOS, ORIENTACOES, PADRAO } from "./adaptacoes.js";
 import { esc } from "./papel.js";
 import { corrigir, numBR, letraDe } from "./correcao.js";
-import { situacao, alvoAprov } from "./aprovacao.js";
+import { situacao, alvoAprov, COM_DIRECAO } from "./aprovacao.js";
 
 export { esc };
 
@@ -76,7 +76,7 @@ const curto = (t) => { const r = t.split(" · "); return r.length > 3 ? `${r.sli
 function listaAdaptadas(E, p, turma) {
   const ads = (p.adaptadas || []).filter((a) => !a.nova);
   if (!ads.length) return "";
-  return `<p class="adaptadas-tit">Adaptações desta prova <span class="dica">(cada uma é aprovada à parte)</span></p><ul class="adaptadas">${ads.map((ad) => {
+  return `<p class="adaptadas-tit">Adaptações desta prova${COM_DIRECAO ? ` <span class="dica">(cada uma é aprovada à parte)</span>` : ""}</p><ul class="adaptadas">${ads.map((ad) => {
     const d = `data-prova="${p.id}" data-ad="${ad.id}"`;
     const alvo = alvoAprov(p, ad);
     return `<li class="adaptada">
@@ -127,11 +127,13 @@ export function telaInicio(E, turma) {
 // ---------- Aprovação (lado da professora) ----------
 const SITUACAO = { aguardando: "Aguardando aprovação", aprovada: "Aprovada", alterar: "Alterações pedidas" };
 function seloAprovacao(p) {
+  if (!COM_DIRECAO) return "";
   const a = situacao(p);
   if (!a) return "";
   return `<p class="selo-aprov selo-${a.status}">${SITUACAO[a.status]}${a.versao > 1 ? ` · versão ${a.versao}` : ""}${a.mudou ? " · mudou depois de aprovada" : ""}</p>`;
 }
 function botoesAprovacao(E, p, temAdaptadas = false) {
+  if (!COM_DIRECAO) return "";
   const a = situacao(p);
   if (a?.status === "aprovada" && !a.mudou) return "";
   const rot = (a ? "Pedir de novo" : "Pedir aprovação") + (temAdaptadas ? " da original" : "");
@@ -142,6 +144,7 @@ function botoesAprovacao(E, p, temAdaptadas = false) {
 }
 // No Revisar: o que a direção disse e como marcar à mão (quando ela responde só por e-mail).
 function painelAprovacao(E, p, abrirColar = false) {
+  if (!COM_DIRECAO) return "";
   const a = situacao(p);
   const pedir = `${E.emailDirecao ? `<button class="botao" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${a ? "Enviar de novo" : "Pedir aprovação"} por e-mail</button>` : ""}
     <button class="botao${E.emailDirecao ? " claro" : ""}" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("copia")} ${E.emailDirecao ? "Por WhatsApp" : a ? "Enviar de novo para aprovação" : "Pedir aprovação"}</button>`;
@@ -279,7 +282,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
     <a class="voltar" href="#prova-editar/${p.id}">${icone("editar")} Revisar questões</a>
   </div>
   <h1>${esc(p.nome || p.titulo || "Prova")}<small class="sub-h1">${quem ? `Adaptada para ${esc(quem)}` : "Nova adaptação"}</small></h1>
-  ${alvo?.aprovacao?.status === "alterar" ? `<div class="cartao aprov aprov-alterar"><p><b>A direção pediu alterações</b></p>${alvo.aprovacao.comentario ? `<p class="comentario">${esc(alvo.aprovacao.comentario)}</p>` : ""}<p class="dica">Mude o que precisar aqui embaixo e, no fim da tela, toque em "Enviar de novo para aprovação".</p></div>` : ""}
+  ${COM_DIRECAO && alvo?.aprovacao?.status === "alterar" ? `<div class="cartao aprov aprov-alterar"><p><b>A direção pediu alterações</b></p>${alvo.aprovacao.comentario ? `<p class="comentario">${esc(alvo.aprovacao.comentario)}</p>` : ""}<p class="dica">Mude o que precisar aqui embaixo e, no fim da tela, toque em "Enviar de novo para aprovação".</p></div>` : ""}
   <p class="dica">Cada adaptação fica separada, embaixo da prova na lista. As questões vêm da prova original: se você corrigir a prova, todas as adaptações saem corrigidas.${outras.length ? ` Esta prova já tem ${outras.length === 1 ? "outra adaptação" : `outras ${outras.length} adaptações`}: ${outras.map((x) => esc(rotuloAd(E, x, turma))).join(", ")}.` : ""}</p>
   <div class="adaptar">
     <div class="controles">
@@ -303,7 +306,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
         ${Object.entries(ORIENTACOES).map(([k, t]) => `<label class="op"><input type="checkbox" data-orient="${k}"${aj.orientacoes.includes(k) ? " checked" : ""}><span>${esc(t)}</span></label>`).join("")}`)}
       <section class="cartao salvar-adapt">
         <h3>3. Pronto?</h3>
-        <p class="dica">Ao salvar, esta adaptação vira um item na lista, embaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}, e você pede a aprovação dela à direção (cada adaptada tem a sua).</p>
+        <p class="dica">Ao salvar, esta adaptação vira um item na lista, embaixo da prova${quem ? `: "Adaptada · ${esc(quem)}"` : ""}${COM_DIRECAO ? ", e você pede a aprovação dela à direção (cada adaptada tem a sua)" : ""}.</p>
         ${perfil || s.classeId || (s.outro && s.quem) ? `<p class="dica">As adaptações também ficam guardadas para ${esc(perfil ? nomeDo(perfil, turma) : s.quem)}: na próxima prova, é só escolher o nome que elas já vêm marcadas.</p>` : ""}
         <button class="botao grande" data-acao="adapt-salvar">${icone("check")} Salvar adaptação</button>
       </section>
@@ -383,12 +386,12 @@ export function telaAjustes(E, permanente) {
       </div>
     </div>
   </section>
-  <section class="cartao">
+  ${COM_DIRECAO ? `<section class="cartao">
     <h3>Aprovação da direção</h3>
     <p class="dica">Em "Revisar", o botão "Pedir aprovação" baixa a prova em Word e abre o seu e-mail já endereçado à direção. Você só anexa o Word e envia, como já faz hoje. A direção responde o e-mail normalmente (ou aprova pelo link que vai junto, sem instalar nada). Quando ela responder, marque em "Revisar" se foi aprovada.</p>
     <label class="campo largo">E-mail da direção <input type="email" autocomplete="off" value="${esc(E.emailDirecao || "")}" data-e="emailDirecao" placeholder="direcao@escola.com.br"></label>
     <label class="campo largo">Seu e-mail <span class="dica">(opcional: para a resposta da direção voltar por e-mail)</span><input type="email" autocomplete="email" value="${esc(E.emailProf || "")}" data-e="emailProf"></label>
-  </section>
+  </section>` : ""}
   <section class="cartao">
     <h3>Link da prova para o aluno</h3>
     <p class="dica">Em "Adaptar" &gt; "Enviar link", a prova vai pelo WhatsApp e abre no tablet do aluno. Depois que ele toca em "Começar", a prova fica presa na tela: sem botão de sair e o "voltar" não funciona. Para sair, segure o canto de cima, à esquerda, por 3 segundos e digite esta senha.</p>
@@ -423,7 +426,7 @@ export function telaAjustes(E, permanente) {
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas, as adaptações e as respostas junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">

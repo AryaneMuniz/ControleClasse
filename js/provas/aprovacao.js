@@ -19,6 +19,10 @@ const imagem = (i) => (typeof i?.src === "string" && i.src.length < 400000 && /^
   ? { tipo: i.src.slice(5, i.src.indexOf(";")), src: i.src, desc: str(i.desc, 300) } : null);
 
 // Adaptações que vão para a direção ver (só os campos conhecidos, do tipo certo).
+// Aprovação pela direção: GUARDADA (desligada) por pedido da professora. O código, os dados e os
+// links que já existem continuam funcionando; só sai da tela. Para voltar, troque para true.
+export const COM_DIRECAO = false;
+
 export function limparAj(aj) {
   const r = {};
   for (const [k, v] of Object.entries(PADRAO)) {

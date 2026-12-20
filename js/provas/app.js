@@ -8,7 +8,7 @@ import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
 import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
-import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink, alvoAprov } from "./aprovacao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink, alvoAprov, COM_DIRECAO } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
 import { papelHtml, esc } from "./papel.js";
 import { icone } from "./icones.js";
@@ -123,7 +123,7 @@ const cabecalho = (p) => ({ escola: E.escola, professora: E.professora || ctx.pr
 // Abas de dentro da área Provas.
 function subnav(tela) {
   const abas = [["provas", "Provas"], ["provas-respostas", "Respostas"], ["provas-alunos", "Adaptações"],
-    ...(E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : [])];   // os ajustes das provas abrem pelos Ajustes gerais
+    ...(COM_DIRECAO && E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : [])];   // os ajustes das provas abrem pelos Ajustes gerais
   const atual = { inicio: "provas", editar: "provas", adaptar: "provas", respostas: "provas-respostas", resultado: "provas-respostas",
     alunos: "provas-alunos", aprovacoes: "provas-aprovacoes", pedido: "provas-aprovacoes", ajustes: "provas-ajustes" }[tela];
   return `<nav class="subnav" aria-label="Provas">${abas.map(([h, t]) => `<a href="#${h}"${h === atual ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
