@@ -44,7 +44,7 @@ export function aparelho() {
 const DICA_VOZ = {
   ios: "Sem som? Tire o iPhone do modo silencioso (chave do lado) e aumente o volume. Se abriu pelo WhatsApp: toque nos 3 pontinhos ou no ícone da bússola e escolha \"Abrir no Safari\".",
   android: "Sem som? Aumente o volume de mídia. Se continuar: Configurações > Gerenciamento geral > Conversão de texto em voz > baixe a voz em Português (Brasil).",
-  pc: "Sem som? Confira o volume e a caixa de som/fone. Use o Chrome ou o Edge atualizados.",
+  pc: "Sem som? Confira o volume e a caixa de som/fone. Use o navegador atualizado (Safari, Chrome ou Edge).",
 };
 let semVozPt = false;
 function conferirVozes() {
@@ -166,7 +166,7 @@ export function abrirModo(raiz, m, sair, op = {}) {
   raiz.addEventListener("pointerdown", segurar);
   const salvo = op.chave && (() => { try { return JSON.parse(localStorage.getItem(op.chave)); } catch { return null; } })();
   if (salvo?.travado) {                       // fechou/recarregou no meio da prova: volta BLOQUEADA
-    S.resp = salvo.resp || {}; S.i = salvo.i ?? 0; S.fim = !!salvo.fim; S.saidas = salvo.saidas || []; S.erros = salvo.erros || 0; S.esperaAte = salvo.esperaAte || 0; S.pausas = salvo.pausas || [];
+    S.resp = salvo.resp || {}; S.i = salvo.i ?? 0; S.fim = !!salvo.fim; S.saidas = salvo.saidas || []; S.erros = salvo.erros || 0; S.esperaAte = salvo.esperaAte || 0; S.pausas = salvo.pausas || []; S.enviado = !!salvo.enviado;
     travar();
     if (!salvo.bloqueada) S.saidas.push({ quando: Date.now(), como: "fechou ou recarregou a página" });
     bloquear();
@@ -179,7 +179,7 @@ export function abrirModo(raiz, m, sair, op = {}) {
 function guardarProgresso() {
   if (!S?.op.chave) return;
   const resp = Object.fromEntries(Object.entries(S.resp).map(([k, r]) => [k, { alt: r.alt, vf: r.vf, texto: r.texto, audios: {} }]));
-  try { localStorage.setItem(S.op.chave, JSON.stringify({ i: S.i, fim: S.fim, travado: S.travado, resp, saidas: S.saidas, bloqueada: S.bloqueada, erros: S.erros || 0, esperaAte: S.esperaAte || 0, pausas: S.pausas })); } catch { /* cheio */ }
+  try { localStorage.setItem(S.op.chave, JSON.stringify({ i: S.i, fim: S.fim, travado: S.travado, resp, saidas: S.saidas, bloqueada: S.bloqueada, erros: S.erros || 0, esperaAte: S.esperaAte || 0, pausas: S.pausas, enviado: !!S.enviado })); } catch { /* cheio */ }
   atualizarCodigo();
 }
 
@@ -427,8 +427,11 @@ function desenhar() {
   if (S.pausa) h = `<section class="modo-fim pausa"><h2>${L(S.m.aj, "Pausa")}</h2><p>${L(S.m.aj, "Pode respirar com calma. A prova espera você.")}</p>
     <button class="botao grande" data-a="fim-pausa">${L(S.m.aj, "Voltar para a prova")} ${icone("dir")}</button></section>`;
   else if (S.verResp) h = telaRespostas();
+  else if (S.faltam) h = `<section class="modo-fim"><h2>${L(S.m.aj, "Falta responder")}</h2><p>${L(S.m.aj, textoFaltam())}</p>
+    <div class="modo-nav centro"><button class="botao grande" data-a="ir-branco">${icone("esq")} ${L(S.m.aj, `Ir para a questão ${questoes()[emBranco()[0]].numero}`)}</button><button class="botao claro" data-a="terminar-mesmo">${L(S.m.aj, "Terminar assim mesmo")}</button></div></section>`;
   else if (S.fim) h = `<section class="modo-fim"><h2>${L(S.m.aj, treino ? "Muito bem!" : "Você terminou!")}</h2><p>${L(S.m.aj, treino ? "Agora você já sabe como é a prova." : "Pode avisar a professora.")}</p>
-    <div class="modo-nav centro"><button class="botao claro" data-a="revisar">${icone("esq")} ${L(S.m.aj, "Voltar e conferir")}</button>${S.op.link && !treino ? `<button class="botao grande" data-a="enviar">${icone("copia")} ${L(S.m.aj, "Enviar para a professora")}</button>` : ""}</div></section>`;
+    <div class="modo-nav centro"><button class="botao claro" data-a="revisar">${icone("esq")} ${L(S.m.aj, "Voltar e conferir")}</button>${S.op.link && !treino ? `<button class="botao grande" data-a="enviar">${icone("copia")} ${L(S.m.aj, S.enviado ? "Enviar de novo" : "Enviar para a professora")}</button>` : ""}</div>
+    ${S.enviado ? `<p class="enviado" role="status">${icone("check")} ${L(S.m.aj, "Enviado! Confira se a mensagem chegou para a professora.")}</p>` : ""}</section>`;
   else if (S.i < 0) h = `<section class="modo-fim"><h2>${esc(S.m.titulo || L(S.m.aj, "Prova"))}</h2>
     <p>${L(S.m.aj, treino ? "Vamos treinar como funciona a prova. Não vale nota." : `São ${qs.length} questões. Uma de cada vez, sem pressa.`)}</p>
     <button class="botao claro" data-a="ouvir-inicio">${icone("som")} ${L(S.m.aj, "Ouvir")}</button>
@@ -443,7 +446,7 @@ function desenhar() {
 }
 
 function irPara(i) {
-  S.i = i; S.fim = false; S.verResp = false;
+  S.i = i; S.fim = false; S.verResp = false; S.faltam = false;
   guardarProgresso();
   desenhar();
   if (S.ler) falar(partesDaQuestao(questoes()[i]));
@@ -479,6 +482,23 @@ async function gravar(q, chave) {
 }
 
 // ---------- toques ----------
+// Questões sem nenhuma resposta (nem marcada, nem escrita, nem gravada).
+function emBranco() {
+  return questoes().map((q, i) => {
+    const r = S.resp[q.id];
+    const tem = r && (r.alt != null || Object.keys(r.vf || {}).length || Object.values(r.texto || {}).some((t) => t?.trim()) || Object.keys(r.audios || {}).length);
+    return tem ? -1 : i;
+  }).filter((i) => i >= 0);
+}
+function textoFaltam() {
+  const n = emBranco().map((i) => questoes()[i].numero);
+  return n.length === 1 ? `A questão ${n[0]} está sem resposta.` : `${n.length} questões estão sem resposta: ${n.slice(0, -1).join(", ")} e ${n.at(-1)}.`;
+}
+function terminar() {
+  S.faltam = false; S.fim = true; guardarProgresso(); desenhar();
+  if (S.ler) falar(S.op.treino ? "Muito bem! Agora você já sabe como é a prova." : "Você terminou! Pode avisar a professora.");
+}
+
 function clique(e) {
   const b = e.target.closest("[data-a]");
   if (!b || !S) return;
@@ -516,7 +536,12 @@ function clique(e) {
   }
   if (a === "proxima") return irPara(S.i + 1);
   if (a === "voltar") return irPara(S.i - 1);
-  if (a === "terminar") { S.fim = true; guardarProgresso(); desenhar(); if (S.ler) falar(S.op.treino ? "Muito bem! Agora você já sabe como é a prova." : "Você terminou! Pode avisar a professora."); return; }
+  if (a === "terminar") {                     // questão em branco? avisa antes de terminar
+    if (!S.op.treino && emBranco().length) { S.faltam = true; desenhar(); falar(textoFaltam()); return; }
+    return terminar();
+  }
+  if (a === "terminar-mesmo") return terminar();
+  if (a === "ir-branco") { S.faltam = false; return irPara(emBranco()[0]); }
   if (a === "ver-resp") { S.porta = null; S.bloqueada = false; guardarProgresso(); S.verResp = true; desenhar(); return; }
   if (a === "revisar") { S.porta = null; return irPara(Math.max(0, Math.min(S.i, questoes().length - 1))); }
   if (a === "sair") {
@@ -573,6 +598,11 @@ export function textoRespostas() {
   return linhas.join("\n");
 }
 
+function enviou() {
+  if (!S) return;
+  S.enviado = true; guardarProgresso();
+  if (S.fim && !S.verResp) { desenhar(); falar("Enviado!"); }
+}
 async function enviarRespostas() {
   S.ignorarSaida = true;                       // abrir o WhatsApp não conta como saída
   setTimeout(() => { if (S) S.ignorarSaida = false; }, 60000);
@@ -582,8 +612,9 @@ async function enviarRespostas() {
   const arquivos = [];
   for (const q of questoes()) for (const [c, blob] of Object.entries(S.resp[q.id]?.blobs || {})) arquivos.push(new File([blob], `questao-${q.numero}${c !== "_" ? "-" + c : ""}.${ext(blob)}`, { type: blob.type }));
   try {
-    if (arquivos.length && navigator.canShare?.({ files: arquivos, text: texto })) { await navigator.share({ files: arquivos, text: texto }); return; }
-    if (navigator.share) { await navigator.share({ text: texto }); return; }
+    if (arquivos.length && navigator.canShare?.({ files: arquivos, text: texto })) { await navigator.share({ files: arquivos, text: texto }); return enviou(); }
+    if (navigator.share) { await navigator.share({ text: texto }); return enviou(); }
   } catch (e) { if (e?.name === "AbortError") return; }
   open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
+  enviou();
 }

@@ -42,15 +42,19 @@ test("correção: certa, errada, parcial, em branco e nota pelo valor", () => {
   const g = gabaritoDe(m);
   const tudoCerto = corrigir(g, limparResposta({ e: "x", q: [{ a: 3 }, { vf: ["V", "F"] }, { t: { _: "Cai do céu." } }] }));
   assert.deepEqual(tudoCerto.itens.map((i) => i.status), ["certa", "certa", "manual"]);
-  assert.equal(tudoCerto.nota, 4); assert.equal(tudoCerto.max, 4);
+  assert.equal(tudoCerto.nota, 4); assert.equal(tudoCerto.max, 5, "a questão aberta conta no total");
+  const corrigida = corrigir(g, limparResposta({ e: "x", q: [{ a: 3 }, { vf: ["V", "F"] }, { t: { _: "Cai do céu." } }] }), { 2: 0.5 });
+  assert.equal(corrigida.itens[2].status, "parcial"); assert.equal(corrigida.pendentes, 0);
+  assert.equal(corrigida.nota, 4.5);
   assert.equal(tudoCerto.pendentes, 1);
 
   const misto = corrigir(g, limparResposta({ e: "x", q: [{ a: 0 }, { vf: ["V", "V"] }, {}] }));
-  assert.deepEqual(misto.itens.map((i) => i.status), ["errada", "parcial", "manual"]);
+  assert.deepEqual(misto.itens.map((i) => i.status), ["errada", "parcial", "branco"], "questão de escrever sem nada escrito fica em branco");
   assert.equal(misto.nota, 1, "metade do V/F vale metade dos pontos");
 
   const branco = corrigir(g, limparResposta({ e: "x", q: [] }));
-  assert.deepEqual(branco.itens.map((i) => i.status), ["branco", "branco", "manual"]);
+  assert.deepEqual(branco.itens.map((i) => i.status), ["branco", "branco", "branco"]);
+  assert.equal(branco.pendentes, 0); assert.equal(branco.objetivas, 2, "a de escrever não conta como de marcar");
   assert.equal(branco.nota, 0);
 });
 
@@ -61,8 +65,8 @@ test("correção sem valores: nota de 0 a 10 pelos acertos; sem gabarito não en
   const c = corrigir(gabaritoDe(montar(p, {})), limparResposta({ e: "x", q: [{ a: 3 }, { vf: ["V", "F"] }] }));
   assert.equal(c.itens[1].status, "semGabarito");
   assert.equal(c.objetivas, 1);
-  assert.equal(c.nota, 10); assert.equal(c.max, 10);
-  assert.equal(c.pendentes, 2);
+  assert.equal(c.nota, 5, "a de escrever em branco entra como zero"); assert.equal(c.max, 10);
+  assert.equal(c.pendentes, 1);
 });
 
 test("resposta adulterada é limpa (nada de código, índices estranhos ou __proto__)", () => {

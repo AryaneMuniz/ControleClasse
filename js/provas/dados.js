@@ -11,7 +11,7 @@
 const BANCO = "adaptadorProvas", LOJA = "estado", CHAVE = "E";
 
 // envios: [{ id, provaId, nome, alunoId, apelido, quando, gab }]  (gabarito de cada link enviado)
-// resultados: [{ id, envioId, recebido, r }]                       (respostas que voltaram)
+// resultados: [{ id, envioId, recebido, r, manual? }]                     (respostas que voltaram)
 // aprovacoes: [{ id, pid, ver, prof, prova, recebido, status, comentario }]  (pedidos que a DIREÇÃO recebeu)
 // prova.adaptadas: [{ id, nome, alunoId, aj }]  (cada adaptação é um item ligado à prova: as questões
 //   vêm sempre da prova, então corrigir a prova corrige todas; a aprovação da prova vale para todas)

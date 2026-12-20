@@ -59,7 +59,8 @@ export function limparResposta(d) {
 }
 
 // Compara. status: certa | errada | parcial | branco | semGabarito | manual
-export function corrigir(gab, r) {
+// manual: notas que a professora deu nas questões de escrever { [índice]: 1 | 0.5 | 0 }.
+export function corrigir(gab, r, manual = {}) {
   const itens = gab.map((g, i) => {
     const x = r.q[i] || { a: null, vf: [], t: {}, au: [] };
     const base = { n: g.n, tipo: g.tipo, valor: g.valor, pontos: 0, acerto: 0 };
@@ -78,13 +79,22 @@ export function corrigir(gab, r) {
       const status = branco ? "branco" : frac === 1 ? "certa" : frac === 0 ? "errada" : "parcial";
       return { ...base, status, vf: x.vf, acerto: frac, pontos: (g.valor || 0) * frac, frasesCertas: acertos, frasesTotal: comGab.length };
     }
+    const m = manual[i];
+    if (m === 1 || m === 0.5 || m === 0) {                  // a professora já corrigiu
+      return { ...base, status: m === 1 ? "certa" : m === 0 ? "errada" : "parcial", t: x.t, au: x.au, corrigida: m, acerto: m, pontos: (g.valor || 0) * m };
+    }
+    const escreveu = Object.values(x.t || {}).some((t) => t.trim()) || (x.au || []).length;
+    if (!escreveu) return { ...base, status: "branco", t: x.t, au: x.au, aberta: true };   // nada escrito nem gravado
     return { ...base, status: "manual", t: x.t, au: x.au };
   });
-  const objetivas = itens.filter((i) => ["certa", "errada", "parcial", "branco"].includes(i.status));
+  const objetivas = itens.filter((i) => i.corrigida == null && !i.aberta && ["certa", "errada", "parcial", "branco"].includes(i.status));
+  const contam = itens.filter((i) => ["certa", "errada", "parcial", "branco"].includes(i.status));   // marcar + as que ela corrigiu
   const acertos = objetivas.reduce((s, i) => s + i.acerto, 0);
-  const todasComValor = objetivas.length > 0 && objetivas.every((i) => i.valor);
-  const nota = todasComValor ? objetivas.reduce((s, i) => s + i.pontos, 0) : objetivas.length ? (acertos / objetivas.length) * 10 : null;
-  const max = todasComValor ? objetivas.reduce((s, i) => s + i.valor, 0) : 10;
+  // Com valor em todas: soma dos pontos de 0 até a soma dos valores da PROVA INTEIRA (a questão ainda
+  // sem correção conta 0 até ser corrigida). Sem valor: proporção das que contam, de 0 a 10.
+  const todasComValor = itens.length > 0 && itens.every((i) => i.valor);
+  const nota = !contam.length ? null : todasComValor ? contam.reduce((s, i) => s + i.pontos, 0) : (contam.reduce((s, i) => s + i.acerto, 0) / contam.length) * 10;
+  const max = todasComValor ? itens.reduce((s, i) => s + i.valor, 0) : 10;
   return {
     itens, acertos, objetivas: objetivas.length, nota, max,
     pendentes: itens.filter((i) => i.status === "manual" || i.status === "semGabarito").length,

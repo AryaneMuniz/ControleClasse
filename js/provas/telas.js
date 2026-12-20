@@ -155,7 +155,7 @@ function painelAprovacao(E, p, abrirColar = false) {
   return `<section class="cartao aprov aprov-${a?.status || "nada"}">
     <h3>Aprovação da direção</h3>
     ${a ? `<p><b>${SITUACAO[a.status]}</b>${a.versao > 1 ? ` (versão ${a.versao})` : ""}</p>` : `<p class="dica">Quando a prova estiver pronta, mande para a direção ler e aprovar.${E.emailDirecao ? "" : ` Cadastre o e-mail da direção em <a href="#provas-ajustes">Ajustes</a> para mandar por e-mail.`}</p>`}
-    ${a?.status === "alterar" && a.comentario ? `<p class="comentario">${esc(a.comentario)}</p><p class="dica">Faça as mudanças aqui embaixo e envie de novo.</p>` : ""}
+    ${a?.status === "alterar" && a.comentario ? `<p class="comentario">${esc(a.comentario)}</p><p class="dica">Faça as mudanças nesta tela e envie de novo.</p>` : ""}
     ${a?.mudou ? `<p class="adulto-alerta">A prova mudou depois de aprovada. Se a mudança for importante, envie de novo.</p>` : ""}
     ${a?.status === "aprovada" && !a.mudou ? "" : `<div class="linha-bts">${pedir}</div>`}
     ${marcar}
@@ -277,6 +277,7 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
     <a class="voltar" href="#prova-editar/${p.id}">${icone("editar")} Revisar questões</a>
   </div>
   <h1>${esc(p.nome || p.titulo || "Prova")}<small class="sub-h1">${quem ? `Adaptada para ${esc(quem)}` : "Nova adaptação"}</small></h1>
+  ${alvo?.aprovacao?.status === "alterar" ? `<div class="cartao aprov aprov-alterar"><p><b>A direção pediu alterações</b></p>${alvo.aprovacao.comentario ? `<p class="comentario">${esc(alvo.aprovacao.comentario)}</p>` : ""}<p class="dica">Mude o que precisar aqui embaixo e, no fim da tela, toque em "Enviar de novo para aprovação".</p></div>` : ""}
   <p class="dica">Cada adaptação fica separada, embaixo da prova na lista. As questões vêm da prova original: se você corrigir a prova, todas as adaptações saem corrigidas.${outras.length ? ` Esta prova já tem ${outras.length === 1 ? "outra adaptação" : `outras ${outras.length} adaptações`}: ${outras.map((x) => esc(rotuloAd(E, x, turma))).join(", ")}.` : ""}</p>
   <div class="adaptar">
     <div class="controles">
@@ -357,7 +358,7 @@ function historico(E, a) {
     .sort((x, y) => y.r.recebido - x.r.recebido);
   if (!res.length) return "";
   return `<details class="historico"><summary>Provas feitas (${res.length})</summary><ul>${res.map(({ r, env }) => {
-    const c = corrigir(env.gab, r.r);
+    const c = corrigir(env.gab, r.r, r.manual || {});
     return `<li><a href="#prova-resultado/${r.id}">${esc(env.nome)}</a> <span class="dica">${dataHora(r.recebido)}${c.nota != null ? ` · nota sugerida ${numBR(c.nota)} de ${numBR(c.max)}` : ""}</span></li>`;
   }).join("")}</ul></details>`;
 }
@@ -438,7 +439,7 @@ export function telaRecebidas(E) {
   <p class="dica">Quando o aluno termina a prova do link, ele toca em "Enviar para a professora". Abra no seu aparelho o link que chegar: a prova aparece aqui já corrigida.</p>
   ${lista.length ? `<ul class="lista-provas">${lista.map((res) => {
     const env = E.envios.find((x) => x.id === res.envioId);
-    const c = env ? corrigir(env.gab, res.r) : null;
+    const c = env ? corrigir(env.gab, res.r, res.manual || {}) : null;
     return `<li class="cartao prova">
       <div class="prova-txt">
         <h3>${esc(res.r.ap || env?.apelido || "Aluno")}: ${esc(env?.nome || "prova de outro aparelho")}</h3>
@@ -467,7 +468,7 @@ export function telaResultado(E, res) {
     <button class="botao icone-so claro" data-acao="resultado-apagar" data-id="${res.id}" aria-label="Apagar resposta">${icone("lixo")}</button></div>`;
   if (!env) return `${topo}<h1>${esc(r.ap || "Aluno")}</h1>
     <p class="cartao">Esta prova foi enviada de outro aparelho ou navegador, então o gabarito não está aqui. Abra a resposta no mesmo aparelho (e no mesmo navegador) de onde você mandou o link da prova.</p>`;
-  const c = corrigir(env.gab, r);
+  const c = corrigir(env.gab, r, res.manual || {});
   const pausaMin = Math.round(r.p.reduce((s, x) => s + x.d, 0) / 60000);
   const itens = c.itens.map((it, i) => {
     const g = env.gab[i];
@@ -484,7 +485,9 @@ export function telaResultado(E, res) {
       }).join("")}</ul>`;
     } else {
       const chaves = g.tipo === "aberta" ? ["_"] : g.itens;
-      corpo = chaves.map((k) => `${k !== "_" ? `<p><b>${k})</b></p>` : ""}${it.t?.[k] ? `<p class="escrito">${esc(it.t[k])}</p>` : ""}${it.au?.includes(k) ? `<p class="dica">Respondeu em áudio: o áudio veio na mensagem do WhatsApp.</p>` : ""}${!it.t?.[k] && !it.au?.includes(k) ? `<p class="dica">Sem resposta.</p>` : ""}`).join("");
+      corpo = chaves.map((k) => `${k !== "_" ? `<p><b>${k})</b></p>` : ""}${it.t?.[k] ? `<p class="escrito">${esc(it.t[k])}</p>` : ""}${it.au?.includes(k) ? `<p class="dica">Respondeu em áudio: o áudio veio na mensagem do WhatsApp.</p>` : ""}${!it.t?.[k] && !it.au?.includes(k) ? `<p class="dica">Sem resposta.</p>` : ""}`).join("")
+        + (it.aberta ? "" : `<div class="corrigir-q"><span class="dica">Sua correção:</span>${[[1, "Certa"], [0.5, "Meio certo"], [0, "Errada"]].map(([v, t]) =>
+          `<button class="chip" data-acao="corrigir-q" data-res="${res.id}" data-i="${i}" data-v="${v}" aria-pressed="${it.corrigida === v}">${t}</button>`).join("")}</div>`);
     }
     return `<li class="res-q res-${it.status}">
       <p class="res-topo"><b>${g.n}.</b> <span class="res-selo">${ROT[it.status]}${it.status === "parcial" ? ` (${it.frasesCertas} de ${it.frasesTotal})` : ""}</span>${g.valor ? ` <span class="dica">vale ${numBR(g.valor)}</span>` : ""}</p>
@@ -494,9 +497,9 @@ export function telaResultado(E, res) {
   <h1>${esc(r.ap || env.apelido || "Aluno")}</h1>
   <p class="dica">${esc(env.nome)} · recebida ${dataHora(res.recebido)}</p>
   <section class="cartao res-resumo">
-    ${c.nota != null ? `<p class="res-nota">Nota sugerida <b>${numBR(c.nota)}</b> de ${numBR(c.max)}</p>` : ""}
+    ${c.nota != null ? `<p class="res-nota">Nota${c.pendentes ? " até agora" : " sugerida"} <b>${numBR(c.nota)}</b> de ${numBR(c.max)}</p>` : ""}
     ${c.objetivas ? `<p>Acertou ${numBR(c.acertos)} de ${c.objetivas} quest${c.objetivas > 1 ? "ões" : "ão"} de marcar.</p>` : ""}
-    ${c.pendentes ? `<p class="adulto-alerta">${c.pendentes} quest${c.pendentes > 1 ? "ões" : "ão"} para você corrigir.</p>` : ""}
+    ${c.pendentes ? `<p class="adulto-alerta">${c.pendentes} quest${c.pendentes > 1 ? "ões" : "ão"} para você corrigir: marque Certa, Meio certo ou Errada embaixo de cada uma e a nota se completa.</p>` : ""}
     ${r.fim ? "" : `<p class="adulto-alerta">O aluno não chegou a tocar em "Terminei".</p>`}
     <p>${r.s.length ? `Saiu da prova ${r.s.length}x: ${r.s.map((x) => `${hora(x.q)} (${esc(x.c)})`).join("; ")}.` : "Não saiu da prova."}</p>
     ${r.p.length ? `<p>Pediu pausa ${r.p.length}x${pausaMin ? ` (uns ${pausaMin} min no total)` : ""}.</p>` : ""}

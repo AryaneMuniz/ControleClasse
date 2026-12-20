@@ -711,6 +711,14 @@ document.addEventListener("click", async (e) => {
       if (!cod) { avisar("Cole a mensagem que o aluno mandou (com o link)."); return; }
       return receberResposta(cod);
     }
+    case "corrigir-q": {                       // a professora corrige a questão de escrever
+      const res = E.resultados.find((x) => x.id === b.dataset.res);
+      if (!res) return;
+      const i = Number(b.dataset.i), v = Number(b.dataset.v);
+      res.manual ||= {};
+      if (res.manual[i] === v) delete res.manual[i]; else res.manual[i] = v;   // tocar de novo desfaz
+      guardar(); return redesenhar();
+    }
     case "resultado-apagar": {
       const res = E.resultados.find((x) => x.id === b.dataset.id);
       if (!res || !(await confirmar("Apagar esta resposta deste aparelho?", "Apagar"))) return;

@@ -195,6 +195,11 @@ body.modo-cheio main { max-width: 900px; padding-top: 14px; }
 .opcao.escolhida { background: var(--cor); color: var(--sobre, #fff); border-color: var(--cor); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor) 35%, transparent); }
 .opcao.escolhida .forma { color: var(--sobre, #fff); }
 .opcao:not(.colorida).escolhida { --cor: var(--anil-forte); }
+/* a escolhida precisa saltar aos olhos, nos dois temas: azul vivo + marca de certo */
+.opcao:not(.colorida).escolhida { --cor: #2f6fde; --sobre: #fff; }
+.opcao.escolhida::after, .vf-bt.escolhida::after { content: "\2713"; font-weight: 900; font-size: 1.3em; line-height: 1; margin-left: auto; padding-left: 8px; }
+.vf-bt.escolhida { box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor) 40%, transparent); }
+.modo-fim .enviado { margin-top: 18px; font-weight: 700; color: var(--tinta); display: flex; gap: 8px; align-items: center; justify-content: center; }
 .vf-linha { border-top: 1px dashed var(--borda); padding: 12px 0; clear: both; }
 .vf-bts { display: flex; gap: 12px; flex-wrap: wrap; }
 .vf-bt { --cor: var(--anil); font: inherit; font-size: .85em; font-weight: 700; flex: 1 1 160px; min-height: 64px; border-radius: 16px; cursor: pointer; border: 3px solid var(--cor); background: color-mix(in srgb, var(--cor) 10%, var(--cartao)); color: var(--tinta); }
@@ -364,3 +369,7 @@ body.so-direcao main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0
 .grupo-aj > summary .dica { display: block; margin-top: 2px; font-size: 14px; }
 .grupo-aj > summary > span { min-width: 0; }
 .grupo-aj:not([open]) { padding-top: 12px; padding-bottom: 12px; }
+
+/* Resultado: a professora corrige a questão de escrever */
+.corrigir-q { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.corrigir-q .chip[aria-pressed=true] { background: var(--azul); color: var(--folha); border-color: var(--azul); }
