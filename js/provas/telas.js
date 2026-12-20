@@ -96,7 +96,8 @@ function listaAdaptadas(E, p, turma) {
 
 export function telaInicio(E, turma) {
   const falta = !E.escola || !E.logo;
-  const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
+  // mais nova primeiro (no mesmo dia, a última aberta vem antes)
+  const provas = E.provas.map((p, i) => [p, i]).sort(([a, i], [b, j]) => (b.criada || "").localeCompare(a.criada || "") || j - i).map(([p]) => p);
   return `
   <section class="boas-vindas">
     <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Saída em Word ou PDF${COM_LINK ? "; a prova com som pode ser enviada por link para o tablet do aluno" : ""}.</p>
@@ -247,7 +248,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   <p class="dica">Confira se as questões foram separadas corretamente. As alterações valem para todas as adaptações.</p>
   ${p.aprovacao ? painelAprovacao(E, p, colar) : ""}
   <section class="cartao dados-prova">
-    <label class="campo largo">Nome para você achar depois <input type="text" value="${esc(p.nome)}" data-p="nome"></label>
+    <label class="campo largo">Nome na lista <input type="text" value="${esc(p.nome)}" data-p="nome"></label>
     <label class="campo largo">Título que sai na prova <input type="text" value="${esc(p.titulo)}" data-p="titulo"></label>
     <label class="campo">Disciplina <input type="text" value="${esc(p.meta?.disciplina || "")}" data-p="meta.disciplina"></label>
     <label class="campo">Série / ano <input type="text" value="${esc(p.meta?.serie || "")}" data-p="meta.serie"></label>
@@ -364,7 +365,7 @@ export function telaPerfis(E, turma) {
     </li>`;
   return `
   <h1>Adaptações dos alunos</h1>
-  <p class="dica">${turma ? `Turma ${esc(turma.nome)} (a mesma da Chamada). ` : ""}Adaptações salvas por aluno. Nenhum diagnóstico é salvo. Para salvar, marque as adaptações na tela "Adaptar" de uma prova e toque em "Guardar adaptações".</p>
+  <p class="dica">${turma ? `Turma ${esc(turma.nome)} (a mesma da Chamada). ` : ""}Adaptações salvas por aluno. Nenhum diagnóstico é salvo. Para salvar, marque as adaptações na tela "Adaptar" de uma prova e toque em "Salvar adaptação".</p>
   ${daTurma.length ? `<ul class="lista-perfis">${ordem(daTurma).map(cartao).join("")}</ul>` : `<p class="vazio">Nenhum aluno ${turma ? "desta turma " : ""}com adaptações.</p>`}
   ${outros.length ? `<h2>Outros <small>${outros.length}</small></h2><ul class="lista-perfis">${ordem(outros).map(cartao).join("")}</ul>` : ""}
   ${semAdapt.length ? `<details class="passo"><summary>Sem adaptações na turma (${semAdapt.length})</summary><p class="dica">${semAdapt.map((x) => esc(x.nome)).sort((a, b) => a.localeCompare(b, "pt-BR")).join(" · ")}</p></details>` : ""}`;

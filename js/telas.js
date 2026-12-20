@@ -353,6 +353,7 @@ function blocoPendentes(E, t, dia, hoje, abertosDias) {
   <section class="folha pendentes">
     <h2>Não enviadas</h2>
     <p class="dica">Mensagens de dias anteriores ainda não marcadas como enviadas. Abra o dia para enviar ou apague as que não serão mais enviadas.</p>
+    ${dias.length > 1 ? `<button class="chip perigo" data-acao="apagarMsgsTodas" data-dias="${dias.map((x) => x.dia).join(",")}">${icone("lixo")} Apagar todas (${dias.reduce((n, x) => n + x.pendentes, 0)})</button>` : ""}
     ${dias.map(({ dia: d, pendentes }) => {
       const c = E.chamadas[t.id][d];
       const envios = paraMandar(lista, efetivos(E, c.r), c.faltas).filter((x) => !c.m?.[x.aluno.id]?.env);
@@ -381,8 +382,8 @@ export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" 
   <section class="folha">
     <div class="titulo-msg">
       <h1>Mensagens de ${dataBR(dia).slice(0, 5)}</h1>
-      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} enviadas. Use Enviar ou Copiar e cole na conversa com a família.` : "Nenhum aluno com observação neste dia."}</p>
-      <label class="ck" for="incluirFaltas"><input type="checkbox" id="incluirFaltas"${c.faltas ? " checked" : ""}><span>Avisar também quem faltou</span></label>
+      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Dia sem chamada." : fimDeSemana(dia) ? `${maiuscula(diaSemana(dia))}: sem chamada.` : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} enviadas. Use Enviar ou Copiar e cole na conversa com a família.` : "Nenhum aluno com observação neste dia."}</p>
+      ${teveChamada(c) && !c.mApagadas ? `<label class="ck" for="incluirFaltas"><input type="checkbox" id="incluirFaltas"${c.faltas ? " checked" : ""}><span>Avisar também quem faltou</span></label>` : ""}
     </div>
     <div class="msgs">${cards}</div>
   </section>
@@ -641,7 +642,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   const rsHoje = resumo(lista, regsHoje);
   const envios = feita ? paraMandar(lista, regsHoje, c.faltas) : [];
   const faltamMandar = envios.filter((x) => !c.m[x.aluno.id]?.env).length;
-  const outrosDias = lista.length ? diasComPendentes(E, t, hoje, hoje, (d) => pendentesDoDia(E, t, d)) : [];
+  const outrosDias = lista.length ? diasComPendentes(E, t, hoje, hoje, (d) => pendentesDoDia(E, t, d), 7) : [];
   const nOutros = outrosDias.reduce((n, x) => n + x.pendentes, 0);
   const r = resumoPeriodo(E.chamadas[t.id], lista, p.de, p.ate, (regs) => efetivos(E, regs));
   const maxObs = r.porObs[0]?.[1] || 1;

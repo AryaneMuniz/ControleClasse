@@ -107,10 +107,10 @@ export function fimDeSemana(iso) {
 export const teveChamada = (c) => Object.values(c?.r || {}).some((r) => r.p);
 
 // Dias anteriores com mensagens que ficaram sem mandar (a professora pode apagar as de um dia).
-// Devolve [{ dia, pendentes: n }], do mais novo ao mais velho (até 60 dias atrás).
-export function diasComPendentes(e, t, menos, hoje, contar) {
+// Devolve [{ dia, pendentes: n }], do mais novo ao mais velho (até "janela" dias atrás).
+export function diasComPendentes(e, t, menos, hoje, contar, janela = 60) {
   const dias = e.chamadas[t.id] || {};
-  const limite = new Date(Date.parse(hoje + "T12:00:00") - 60 * 864e5).toISOString().slice(0, 10);
+  const limite = new Date(Date.parse(hoje + "T12:00:00") - janela * 864e5).toISOString().slice(0, 10);
   return Object.keys(dias).filter((d) => d !== menos && d <= hoje && d >= limite && !dias[d].mApagadas && teveChamada(dias[d]))
     .sort().reverse().map((d) => ({ dia: d, pendentes: contar(d) })).filter((x) => x.pendentes > 0);
 }

@@ -581,6 +581,7 @@ document.addEventListener("click", async (e) => {
       const nAd = adaptadasDe(alvo).filter((a) => !a.nova).length;
       if (!(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}"${nAd ? ` e ${nAd === 1 ? "a adaptação dela" : `as ${nAd} adaptações dela`}` : ""}? Esta ação não pode ser desfeita.`, "Apagar"))) return;
       E.provas = E.provas.filter((x) => x !== alvo); guardar(true);
+      avisar("Prova apagada.");
       return rota().tela === "inicio" ? desenhar() : navegar("#provas");
     }
     case "q-mais": {
@@ -665,6 +666,7 @@ document.addEventListener("click", async (e) => {
       const r = rotuloAd(ad);
       if (!(await confirmar(`Apagar a adaptação${r ? ` de ${r}` : ""}? A prova original será mantida.`, "Apagar"))) return;
       pAd.adaptadas = pAd.adaptadas.filter((a) => a !== ad); delete sessao[ad.id]; guardar(true);
+      avisar("Adaptação apagada.");
       return rota().tela === "adaptar" ? navegar("#provas") : desenhar();
     }
     case "pedir-aprovacao": case "pedir-aprovacao-email": {

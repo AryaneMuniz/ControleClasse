@@ -276,6 +276,13 @@ const acoes = {
     abertosDias.delete(d);
     guardar(); desenhar(); avisar("Mensagens do dia apagadas.");
   },
+  async apagarMsgsTodas(b) {
+    const dias = b.dataset.dias.split(",");
+    if (!(await confirmar(`Apagar as mensagens não enviadas de ${dias.length} dias anteriores? As chamadas serão mantidas.`, "Apagar todas"))) return;
+    for (const d of dias) chamadaDe(E, turma().id, d).mApagadas = true;
+    abertosDias.clear();
+    guardar(); desenhar(); avisar("Mensagens anteriores apagadas.");
+  },
   copiar(b) { copiar(document.getElementById(b.dataset.alvo).value); },
   compartilhar(b) {
     navigator.share({ text: document.getElementById(b.dataset.alvo).value }).catch(() => {});
