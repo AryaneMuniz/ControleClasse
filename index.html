@@ -27,16 +27,17 @@
       <strong>Controle de Classe</strong>
       <label for="turmaSel" class="oculto">Turma</label>
       <select id="turmaSel"></select>
-      <a id="btAjustes" class="bt-ajustes" href="#ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
     </div>
-    <nav aria-label="Telas">
-      <a href="#inicio">Início</a>
-      <a href="#chamada">Chamada</a>
-      <a href="#mensagens">Mensagens</a>
-      <a href="#turma">Turma</a>
-      <a href="#provas">Provas</a>
-    </nav>
   </header>
+
+  <!-- Abas embaixo (como no dindin). Os Ajustes abrem pelo botão no topo do Início. -->
+  <nav class="abas" aria-label="Telas">
+    <a href="#inicio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg><span>Início</span></a>
+    <a href="#chamada"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 13l2.5 2.5 4.5-5"/></svg><span>Chamada</span></a>
+    <a href="#mensagens"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Mensagens</span></a>
+    <a href="#turma"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.8 0 5 2.2 5 5"/></svg><span>Turma</span></a>
+    <a href="#provas"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Provas</span></a>
+  </nav>
 
   <!-- As telas são desenhadas aqui dentro pelo app.js -->
   <main id="app"><p class="carregando">Carregando…</p></main>

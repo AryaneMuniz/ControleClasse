@@ -1,24 +1,58 @@
 /* estilo.css — visual de caderno: folha branca com pauta, margem vermelha,
    tinta azul-escura e vermelho para o que precisa de atenção.
-   light-dark(claro, escuro) troca sozinho conforme o modo do aparelho. */
+   O modo escuro vem logo depois do :root (vale "Automático", "Claro" e "Escuro" dos Ajustes). */
 
 :root {
   color-scheme: light dark;
-  --fundo: light-dark(#e9edf6, #0a0f24);
-  --folha: light-dark(#ffffff, #131a36);
-  --tinta: light-dark(#0f1a3d, #e8ebf5);
-  --apagado: light-dark(#5b6382, #9aa3c0);
-  --azul: light-dark(#13296b, #9fb2f2);
+  --fundo: #e9edf6;
+  --folha: #ffffff;
+  --tinta: #0f1a3d;
+  --apagado: #5b6382;
+  --azul: #13296b;
   --azul-forte: #0d1b4c;
-  --pauta: light-dark(#d6ddef, #243058);
-  --margem: light-dark(#d62839, #ff6b78);
+  --pauta: #d6ddef;
+  --margem: #d62839;
   --vermelho: #d62839;
-  --marca: light-dark(#fde2e4, #4a1620);
-  --borda: light-dark(#c6cfe6, #2f3a66);
-  --campo: light-dark(#f6f8fc, #0d1330);
+  --marca: #fde2e4;
+  --borda: #c6cfe6;
+  --campo: #f6f8fc;
   --raio: 12px;
   --topo: env(safe-area-inset-top, 0px);
 }
+:root {
+  --ld1: #a3162a;
+}
+/* Modo escuro: escolhido nos Ajustes, ou "Automático" com o aparelho no escuro.
+   (Sem light-dark(): o Safari de iPhone antes do iOS 17.5 não entende.) */
+:root[data-tema=escuro] {
+  --fundo: #0a0f24;
+  --folha: #131a36;
+  --tinta: #e8ebf5;
+  --apagado: #9aa3c0;
+  --azul: #9fb2f2;
+  --pauta: #243058;
+  --margem: #ff6b78;
+  --marca: #4a1620;
+  --borda: #2f3a66;
+  --campo: #0d1330;
+  --ld1: #ffd0d5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema=claro]) {
+    --fundo: #0a0f24;
+    --folha: #131a36;
+    --tinta: #e8ebf5;
+    --apagado: #9aa3c0;
+    --azul: #9fb2f2;
+    --pauta: #243058;
+    --margem: #ff6b78;
+    --marca: #4a1620;
+    --borda: #2f3a66;
+    --campo: #0d1330;
+    --ld1: #ffd0d5;
+  }
+}
+
 
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; }
@@ -59,13 +93,25 @@ p { margin: 6px 0 14px; }
   background-repeat: no-repeat; background-position: right 8px center; background-size: 18px;
 }
 #turmaSel option { color: #0f1a3d; }
-.barra nav { display: flex; gap: 4px; max-width: 980px; margin: 8px auto 0; }
-.barra nav a {
-  flex: 1; text-align: center; color: rgb(255 255 255 / .8); text-decoration: none; font-weight: 700;
-  padding: 12px 6px 10px; border-bottom: 4px solid transparent;
+.barra { padding-bottom: 10px; }
+
+/* ---------- Abas embaixo (como no dindin) ---------- */
+.abas {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: flex; justify-content: center;
+  background: var(--folha); border-top: 1.5px solid var(--borda);
+  padding: 4px max(4px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  box-shadow: 0 -6px 20px -14px rgb(20 30 80 / .4);
 }
-.barra nav a[aria-current=page] { color: #fff; border-color: var(--vermelho); }
-body[data-tela=config] nav, body[data-tela=config] #turmaSel { display: none; }
+.abas a {
+  flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px 4px; color: var(--apagado); text-decoration: none; font-weight: 700; font-size: 12.5px;
+  border-radius: 12px; position: relative;
+}
+.abas svg { width: 26px; height: 26px; }
+.abas a[aria-current=page] { color: var(--azul); }
+.abas a[aria-current=page]::before { content: ""; position: absolute; top: -5px; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--margem); }
+body[data-tela=config] .abas, body[data-tela=config] #turmaSel { display: none; }
 
 /* ---------- Folha de caderno ---------- */
 main { max-width: 980px; margin: 0 auto; padding: 16px max(12px, env(safe-area-inset-left)) 120px; }
@@ -173,11 +219,11 @@ label.botao { margin: 4px 0; }
 .titulo-msg p { color: var(--apagado); }
 .msgs { display: grid; gap: 14px; margin-top: 16px; }
 .msg { border: 1.5px solid var(--borda); border-radius: var(--raio); padding: 14px; background: var(--folha); }
-.msg header, .geral header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-.geral header h2 { margin: 0; }
-.etiqueta { background: var(--marca); color: light-dark(#a3162a, #ffd0d5); font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 6px; }
+.msg header, .geral header, .pronta header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.geral header h2, .pronta header h2 { margin: 0; }
+.etiqueta { background: var(--marca); color: var(--ld1); font-weight: 700; font-size: 14px; padding: 3px 10px; border-radius: 6px; }
 .etiqueta.falta { background: transparent; border: 1.5px solid var(--borda); color: var(--apagado); }
-.msg textarea, .geral textarea { background: var(--campo); line-height: 1.5; }
+.msg textarea, .geral textarea, .pronta textarea { background: var(--campo); line-height: 1.5; }
 .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .acoes .fim { margin-left: auto; }
 .msg.enviada { opacity: .6; }
@@ -216,13 +262,13 @@ dialog .acoes { justify-content: flex-end; }
 :root[data-tema=claro] { color-scheme: light; }
 :root[data-tema=escuro] { color-scheme: dark; }
 
-/* ---------- Topo: botão de Ajustes ---------- */
-.bt-ajustes { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; border: 1px solid rgb(255 255 255 / .35); flex: none; }
-.bt-ajustes svg { width: 22px; height: 22px; }
-.bt-ajustes[aria-current=page] { background: #fff; color: var(--azul-forte); }
-body[data-tela=config] .bt-ajustes { display: none; }
-.barra nav a { font-size: 15px; padding-inline: 2px; }
-@media (max-width: 400px) { .barra nav a { font-size: 14px; } }
+/* ---------- Botão de Ajustes no topo do Início (como no dindin) ---------- */
+.ola { display: flex; align-items: center; gap: 10px; }
+.ola h1 { margin-right: auto; }
+.bt-ajustes { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--azul); border: 1.5px solid var(--borda); flex: none; }
+.bt-ajustes:hover { background: var(--campo); }
+.bt-ajustes .ic { width: 22px; height: 22px; }
+@media (max-width: 400px) { .abas a { font-size: 11.5px; } }
 
 /* ---------- Início ---------- */
 .data-hoje { color: var(--apagado); font-weight: 700; margin: 0 0 4px; text-transform: none; }
@@ -264,7 +310,7 @@ th { font-size: 13px; color: var(--apagado); }
 
 /* ---------- Telas largas (tablet deitado, computador) ---------- */
 @media (min-width: 1000px) {
-  .barra .marca, nav, main { max-width: 1180px; }
+  .barra .marca, main { max-width: 1180px; }
   main { max-width: 1180px; }
   body[data-tela=ajustes] main, body[data-tela=turma] main { columns: 2; column-gap: 16px; }
   body[data-tela=ajustes] .folha, body[data-tela=turma] .folha { break-inside: avoid; display: inline-block; width: 100%; }
@@ -334,3 +380,9 @@ td a { color: var(--azul); font-weight: 700; }
 .busca { margin: 12px 0 4px; }
 .busca input { width: 100%; }
 .linha.escondida { display: none; }
+
+/* ---------- Mensagens prontas ---------- */
+.pronta-escolha { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 12px; margin-bottom: 10px; }
+.pronta > textarea { margin-top: 4px; }
+.modelo { border-top: 1.5px solid var(--pauta); padding-top: 10px; margin-top: 10px; }
+.modelo .aluno { margin-bottom: 6px; }

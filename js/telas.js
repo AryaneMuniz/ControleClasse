@@ -3,7 +3,7 @@
 // assim um nome com "<" não quebra a página.
 
 import { chamadaDe, diasComChamada } from "./dados.js";
-import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral } from "./textos.js";
+import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral, mensagemPronta, SEM_NOME } from "./textos.js";
 import { icone } from "./icones.js";
 import { resumoPeriodo, fichaAluno, sequencias, TIPOS_PERIODO } from "./resumo.js";
 
@@ -147,7 +147,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
 }
 
 // ---------- Mensagens ----------
-export function telaMensagens(E, t, dia, hoje) {
+export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" }) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
   const regs = efetivos(E, c.r);
@@ -184,6 +184,7 @@ export function telaMensagens(E, t, dia, hoje) {
     </div>
     <div class="msgs">${cards}</div>
   </section>
+  ${blocoPronta(E, t, mp)}
   <section class="folha geral">
     <header><h2>Mensagem geral</h2><span class="etiqueta">Para a direção</span></header>
     <label for="geral" class="oculto">Mensagem geral para a direção</label>
@@ -193,6 +194,43 @@ export function telaMensagens(E, t, dia, hoje) {
       <button class="botao claro so-compartilhar" data-acao="compartilhar" data-alvo="geral">${icone("compartilhar")} Enviar</button>
       ${c.g != null ? `<button class="botao claro" data-acao="refazerGeral">${icone("refazer")} Refazer texto</button>` : ""}
     </div>
+  </section>`;
+}
+
+// Mensagem pronta (cadastrada em Ajustes): para a turma toda, cada família ou um aluno.
+function blocoPronta(E, t, mp) {
+  const modelos = (E.modelos || []).filter((m) => m.texto.trim());
+  if (!modelos.length) return `<section class="folha pronta"><header><h2>Mensagem pronta</h2></header>
+    <p class="dica">Cadastre mensagens que você manda sempre (prova marcada, material, passeio) em <a href="#ajustes">Ajustes</a> e elas aparecem aqui prontas.</p></section>`;
+  const m = modelos.find((x) => x.id === mp.modelo) || modelos[0];
+  const lista = ativos(t);
+  const um = lista.find((a) => a.id === mp.para);
+  const para = um ? um.id : mp.para === "cada" ? "cada" : "turma";
+  const caixa = (id, rot, texto) => `<label for="${id}" class="oculto">${esc(rot)}</label>
+      <textarea id="${id}" rows="5">${esc(texto)}</textarea>
+      <div class="acoes">
+        <button class="botao" data-acao="copiar" data-alvo="${id}">${icone("copiar")} Copiar</button>
+        <button class="botao claro so-compartilhar" data-acao="compartilhar" data-alvo="${id}">${icone("compartilhar")} Enviar</button>
+      </div>`;
+  const corpo = para === "cada"
+    ? `<div class="msgs">${lista.map((a) => `<article class="msg"><header><h3>${esc(a.nome)}</h3></header>
+        ${caixa(`mp-${a.id}`, `Mensagem pronta para a família de ${a.nome}`, mensagemPronta({ texto: m.texto, nome: a.nome, assinatura: E.professora }))}</article>`).join("")}</div>`
+    : caixa("mp-texto", "Mensagem pronta", mensagemPronta({ texto: m.texto, nome: um?.nome || "", assinatura: E.professora }));
+  return `
+  <section class="folha pronta">
+    <header><h2>Mensagem pronta</h2></header>
+    <div class="pronta-escolha">
+      <div><label for="mpModelo">Qual mensagem</label>
+      <select id="mpModelo">${modelos.map((x) => `<option value="${x.id}"${x.id === m.id ? " selected" : ""}>${esc(x.titulo.trim() || x.texto.trim().slice(0, 40))}</option>`).join("")}</select></div>
+      <div><label for="mpPara">Para quem</label>
+      <select id="mpPara">
+        <option value="turma"${para === "turma" ? " selected" : ""}>A turma toda (um texto só)</option>
+        <option value="cada"${para === "cada" ? " selected" : ""}>Cada família (com o nome do aluno)</option>
+        ${lista.length ? `<optgroup label="Um aluno">${lista.map((a) => `<option value="${a.id}"${para === a.id ? " selected" : ""}>${esc(a.nome)}</option>`).join("")}</optgroup>` : ""}
+      </select></div>
+    </div>
+    ${para === "turma" && /\{(aluno|primeiro)\}/.test(m.texto) ? `<p class="dica">Para a turma toda, o nome do aluno vira "${SEM_NOME}".</p>` : ""}
+    ${corpo}
   </section>`;
 }
 
@@ -313,6 +351,21 @@ export function telaAjustes(E) {
   </section>
 
   <section class="folha">
+    <h2>Mensagens prontas</h2>
+    <p class="dica">Mensagens que você manda sempre. Aparecem em Mensagens para mandar para um aluno, para cada família ou para a turma toda.
+      Use <b>{aluno}</b> para o nome completo e <b>{primeiro}</b> para o primeiro nome (para a turma toda viram "${SEM_NOME}"). A assinatura entra sozinha no fim.</p>
+    ${(E.modelos || []).map((m, i) => `
+    <div class="modelo">
+      <div class="aluno"><label for="mt-${i}" class="oculto">Nome da mensagem ${i + 1}</label>
+        <input id="mt-${i}" data-mtitulo="${i}" autocomplete="off" placeholder="Nome (ex.: Prova marcada)" value="${esc(m.titulo)}">
+        <button class="icone-bt" data-acao="tirarModelo" data-i="${i}" aria-label="Apagar a mensagem ${esc(m.titulo)}">${icone("lixo")}</button></div>
+      <label for="mx-${i}" class="oculto">Texto da mensagem ${i + 1}</label>
+      <textarea id="mx-${i}" data-mtexto="${i}" rows="4" placeholder="Olá, família! ...">${esc(m.texto)}</textarea>
+    </div>`).join("") || `<p class="dica">Nenhuma ainda.</p>`}
+    <button class="chip" data-acao="novoModelo">${icone("mais")} Nova mensagem pronta</button>
+  </section>
+
+  <section class="folha">
     <h2>Aparência</h2>
     <p class="rotulo">Tema</p>
     <div class="segmento">
@@ -383,7 +436,8 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   ${avisoCopia(E, hoje)}
   <section class="folha hoje">
     <p class="data-hoje">${diaSemana(hoje)}, ${dataBR(hoje)}</p>
-    <h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1>
+    <div class="ola"><h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1>
+      <a class="bt-ajustes" href="#ajustes" aria-label="Ajustes" title="Ajustes">${icone("ajustes")}</a></div>
     ${!lista.length ? `<p>A turma ${esc(t.nome)} ainda não tem alunos.</p><a class="botao" href="#turma">Adicionar alunos</a>` : feita ? `
       <div class="placar">
         <div><b>${rsHoje.presentes}</b><span>de ${rsHoje.total} presentes</span></div>

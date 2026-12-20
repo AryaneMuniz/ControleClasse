@@ -21,6 +21,7 @@ let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" 
 let busca = "";  // filtro de nome na Chamada
 let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
+let mp = { modelo: "", para: "turma" };     // Mensagem pronta escolhida em Mensagens
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
 const turma = () => E.turmas.find((t) => t.id === E.turmaAtual) || E.turmas[0];
@@ -47,7 +48,8 @@ function desenhar() {
   const t = turma();
   const hoje = hojeISO();
   document.body.dataset.tela = tela;
-  document.querySelectorAll(".barra nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + (tela === "aluno" ? "inicio" : tela) ? "page" : "false"));
+  const aba = ["aluno", "ajustes"].includes(tela) ? "inicio" : tela;   // ficha e Ajustes abrem pelo Início
+  document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + aba ? "page" : "false"));
 
   if (tela === "chamada") preencherInicio(t, hoje);
   app.innerHTML =
@@ -55,11 +57,10 @@ function desenhar() {
     tela === "inicio" ? telaInicio(E, t, hoje, per(), rel) :
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
     tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca) :
-    tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
+    tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp) :
     tela === "ajustes" ? telaAjustes(E) :
     telaTurma(E, t);
-  document.getElementById("btAjustes").setAttribute("aria-current", tela === "ajustes" ? "page" : "false");
-  document.querySelectorAll(".msg textarea, .geral textarea").forEach(crescer);
+  document.querySelectorAll(".msg textarea, .geral textarea, .pronta textarea, .modelo textarea").forEach(crescer);
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
 }
 
@@ -195,6 +196,18 @@ const acoes = {
     const el = document.getElementById(`ob-${E.obs.length - 1}`);
     el?.focus(); el?.select();
   },
+  novoModelo() {
+    E.modelos.push({ id: novoId(), titulo: "", texto: "" });
+    guardar(); desenhar();
+    document.getElementById(`mt-${E.modelos.length - 1}`)?.focus();
+  },
+  async tirarModelo(b) {
+    const m = E.modelos[Number(b.dataset.i)];
+    if (!m) return;
+    if ((m.titulo.trim() || m.texto.trim()) && !(await confirmar(`Apagar a mensagem pronta "${m.titulo.trim() || "sem nome"}"?`, "Apagar"))) return;
+    E.modelos.splice(Number(b.dataset.i), 1);
+    guardar(); desenhar();
+  },
   tirarObs(b) {
     E.obs.splice(Number(b.dataset.i), 1);
     guardar(); desenhar();
@@ -287,6 +300,8 @@ app.addEventListener("change", (e) => {
     E.aj[a][k] = el.type === "checkbox" ? el.checked : el.value;
     guardar(); atualizarPrevia(); return;
   }
+  if (el.id === "mpModelo") { mp.modelo = el.value; desenhar(); return; }
+  if (el.id === "mpPara") { mp.para = el.value; desenhar(); return; }
   if (el.name === "relAlcance") { rel.alcance = el.value; desenhar(); return; }
   if (el.id === "relAluno") { rel.aluno = el.value; return; }
   if (el.name === "perTipo") { E.aj.periodo = el.value; guardar(); desenhar(); return; }
@@ -346,6 +361,9 @@ app.addEventListener("input", (e) => {
   else if (el.id === "geral") { c().g = el.value; crescer(el); }
   else if (el.dataset.aluno) turma().alunos.find((a) => a.id === el.dataset.aluno).nome = el.value;
   else if (el.dataset.obs) E.obs[Number(el.dataset.obs)] = el.value;
+  else if (el.dataset.mtitulo) E.modelos[Number(el.dataset.mtitulo)].titulo = el.value;
+  else if (el.dataset.mtexto) { E.modelos[Number(el.dataset.mtexto)].texto = el.value; crescer(el); }
+  else if (el.id === "mp-texto" || el.id?.startsWith("mp-")) { crescer(el); return; }
   else if (el.id === "turmaNome") { turma().nome = el.value; atualizarSeletor(); }
   else if (el.id === "professora") { E.professora = el.value; atualizarPrevia(); }
   else if (el.dataset.fechoobs !== undefined) {

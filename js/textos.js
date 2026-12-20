@@ -21,6 +21,19 @@ export const MODELO_PADRAO = {
   direcao: { saudacao: "Olá, direção!", despedida: "Atenciosamente,", placar: true, faltas: true },
 };
 
+// Mensagens prontas (Ajustes > Mensagens prontas). Servem para um aluno, cada família ou a turma toda.
+export const MODELOS_INICIAIS = [
+  { titulo: "Prova marcada", texto: "Olá, família! Nesta semana teremos prova. Peço que ajudem {primeiro} a revisar o conteúdo em casa." },
+  { titulo: "Trazer material", texto: "Olá, família! Na próxima aula vamos precisar de material extra. Peço, por favor, que mandem na mochila de {primeiro}." },
+];
+export const SEM_NOME = "seu filho(a)"; // {aluno}/{primeiro} quando o texto vai para a turma toda
+
+// Texto de uma mensagem pronta: com o nome do aluno (ou "seu filho(a)" para a turma) e a assinatura no fim.
+export function mensagemPronta({ texto, nome = "", assinatura }) {
+  const corpo = nome ? preencher(texto, nome) : String(texto || "").replaceAll("{aluno}", SEM_NOME).replaceAll("{primeiro}", SEM_NOME);
+  return [corpo.trim(), String(assinatura || "").trim() || "A professora"].filter(Boolean).join("\n\n");
+}
+
 const preencher = (modelo, nome) => String(modelo || "").replaceAll("{aluno}", String(nome).trim()).replaceAll("{primeiro}", primeiroNome(nome));
 
 const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];

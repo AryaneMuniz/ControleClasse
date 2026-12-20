@@ -101,8 +101,7 @@ export function desenhar() {
   const rolagem = scrollY;
   fecharModo(); document.body.classList.remove("modo-cheio");
   document.body.dataset.tela = "provas-" + tela;
-  document.querySelectorAll(".barra nav a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
-  document.getElementById("btAjustes")?.setAttribute("aria-current", "false");
+  document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
 
   if (["editar", "adaptar"].includes(tela) && !p) { location.hash = "#provas"; return; }
   if (tela === "editar") app.innerHTML = subnav(tela) + telaEditar(E, p, trazerAberto === p.id);

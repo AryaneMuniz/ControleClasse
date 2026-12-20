@@ -2,7 +2,7 @@
 // Nada vai para internet nem para o GitHub (o repositório guarda só o código).
 // Para não perder nada ao trocar de aparelho: cópia de segurança (arquivo .json).
 
-import { OBS_INICIAIS, MODELO_PADRAO } from "./textos.js";
+import { OBS_INICIAIS, MODELO_PADRAO, MODELOS_INICIAIS } from "./textos.js";
 
 // Ajustes (aba Ajustes). Tudo tem padrão; backup antigo ganha o que faltar.
 export function padroesAjustes() {
@@ -32,6 +32,7 @@ const CHAVE = "controleClasse.v1";
 //   obs: ["Não fez a lição de casa", ...],   // observações padrão do menu
 //   turmas: [{ id, nome, alunos: [{ id, nome, ativo }] }],
 //   turmaAtual: id,
+//   modelos: [{ id, titulo, texto }],         // mensagens prontas (Ajustes)
 //   chamadas: { [turmaId]: { ["AAAA-MM-DD"]: {
 //       r: { [alunoId]: { p, f, o, n } },     // presente, fez, observação, texto
 //       m: { [alunoId]: { t, env } },         // texto editado da mensagem, já mandou
@@ -40,8 +41,10 @@ const CHAVE = "controleClasse.v1";
 //   } } }
 // }
 
+const modelosIniciais = () => MODELOS_INICIAIS.map((m) => ({ id: novoId(), ...m }));
+
 export function vazio() {
-  return { versao: 1, professora: "", obs: [...OBS_INICIAIS], aj: padroesAjustes(), turmas: [], turmaAtual: null, chamadas: {} };
+  return { versao: 1, professora: "", obs: [...OBS_INICIAIS], aj: padroesAjustes(), turmas: [], turmaAtual: null, chamadas: {}, modelos: modelosIniciais() };
 }
 
 // Completa o que faltar (backup antigo, arquivo mexido à mão), sem perder o resto.
@@ -52,6 +55,9 @@ export function normalizar(e) {
   for (const o of OBS_INICIAIS.slice(0, 2)) if (!n.obs.includes(o)) n.obs.unshift(o);
   n.turmas = n.turmas.map((t) => ({ id: t.id || novoId(), nome: t.nome || "Turma", alunos: (t.alunos || []).map((a) => ({ id: a.id || novoId(), nome: a.nome || "", ativo: a.ativo !== false })) }));
   if (!n.chamadas || typeof n.chamadas !== "object") n.chamadas = {};
+  n.modelos = Array.isArray(e.modelos)
+    ? e.modelos.filter((m) => m && typeof m === "object").map((m) => ({ id: String(m.id || novoId()), titulo: String(m.titulo ?? ""), texto: String(m.texto ?? "") }))
+    : modelosIniciais();
   const p = padroesAjustes(), a = e.aj || {};
   n.aj = { ...p, ...a, familia: { ...p.familia, ...(a.familia || {}) }, direcao: { ...p.direcao, ...(a.direcao || {}) } };
   if (n.aj.inicio === "presentesFeito") n.aj.inicio = "presentes"; // opção antiga, hoje é igual
