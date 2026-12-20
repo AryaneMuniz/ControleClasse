@@ -11,6 +11,7 @@ import { relatorio } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
 import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
 import * as Provas from "./provas/app.js";
+import { icone } from "./icones.js";
 
 let E = carregar() || vazio();
 let dia = hojeISO();
@@ -75,11 +76,22 @@ function preencherInicio(t, hoje) {
 }
 
 // Ajustes: tema e tamanho da letra
+const escuroAgora = () => E.aj.tema === "escuro" || (E.aj.tema !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches);
 function aplicarAparencia() {
   const r = document.documentElement;
   r.dataset.tema = E.aj.tema;
   r.style.zoom = { normal: 1, grande: 1.12, maior: 1.25 }[E.aj.letra] || 1;
+  const bt = document.getElementById("btTema");   // botão do topo: mostra para onde vai
+  bt.innerHTML = icone(escuroAgora() ? "sol" : "lua");
+  bt.setAttribute("aria-label", escuroAgora() ? "Mudar para o claro" : "Mudar para o escuro");
 }
+// Sol/lua no topo: troca na hora entre claro e escuro (o "Automático" continua nos Ajustes).
+document.getElementById("btTema").addEventListener("click", () => {
+  E.aj.tema = escuroAgora() ? "claro" : "escuro";
+  guardar(); aplicarAparencia();
+  if (document.body.dataset.area === "classe" && telaAtual() === "ajustes") desenhar();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => aplicarAparencia());
 
 // A caixa da mensagem cresce até caber o texto todo (sem rolagem escondida).
 function crescer(el) {

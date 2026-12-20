@@ -437,7 +437,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   <section class="folha hoje">
     <p class="data-hoje">${diaSemana(hoje)}, ${dataBR(hoje)}</p>
     <div class="ola"><h1>${E.professora ? `Olá, ${esc(E.professora)}` : "Olá!"}</h1>
-      <a class="bt-ajustes" href="#ajustes" aria-label="Ajustes" title="Ajustes">${icone("ajustes")}</a></div>
+      <a class="bt-ajustes" href="#ajustes" aria-label="Ajustes" title="Ajustes">${icone("pontos")}</a></div>
     ${!lista.length ? `<p>A turma ${esc(t.nome)} ainda não tem alunos.</p><a class="botao" href="#turma">Adicionar alunos</a>` : feita ? `
       <div class="placar">
         <div><b>${rsHoje.presentes}</b><span>de ${rsHoje.total} presentes</span></div>

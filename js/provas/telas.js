@@ -101,15 +101,22 @@ function botoesAprovacao(E, p) {
   const a = situacao(p);
   if (a?.status === "aprovada" && !a.mudou) return "";
   const rot = a ? "Pedir de novo" : "Pedir aprovação";
-  return E.emailDirecao ? `<button class="botao claro" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${rot}</button>`
-    : `<button class="botao claro" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("check")} ${rot}</button>`;
+  const colar = a?.status === "aguardando" ? `<button class="botao" data-acao="colar-devolutiva" data-id="${p.id}">${icone("check")} Colar a resposta da direção</button>` : "";
+  return colar + (E.emailDirecao ? `<button class="botao claro" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${rot}</button>`
+    : `<button class="botao claro" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("check")} ${rot}</button>`);
 }
 // No Revisar: o que a direção disse e como marcar à mão (quando ela responde só por e-mail).
-function painelAprovacao(E, p) {
+function painelAprovacao(E, p, abrirColar = false) {
   const a = situacao(p);
   const pedir = `${E.emailDirecao ? `<button class="botao" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${a ? "Enviar de novo" : "Pedir aprovação"} por e-mail</button>` : ""}
     <button class="botao${E.emailDirecao ? " claro" : ""}" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("copia")} ${E.emailDirecao ? "Por WhatsApp" : a ? "Enviar de novo para aprovação" : "Pedir aprovação"}</button>`;
-  const marcar = a?.status === "aguardando" ? `<details class="passo"><summary>A direção respondeu por e-mail? Marque aqui</summary>
+  const marcar = a?.status === "aguardando" ? `<div class="linha-bts"><button class="botao" data-acao="colar-devolutiva" data-id="${p.id}">${icone("check")} Colar a resposta da direção</button></div>
+    <p class="dica">Copie o link que veio no e-mail da direção e toque aqui.</p>
+    <details class="passo"${abrirColar ? " open" : ""}><summary>Não deu para colar? Ou ela respondeu só por escrito?</summary>
+      <label for="colarDevolutiva">Cole aqui o link (ou o e-mail inteiro) da direção</label>
+      <textarea id="colarDevolutiva" rows="2" placeholder="Toque e segure para colar"></textarea>
+      <div class="linha-bts"><button class="botao claro" data-acao="devolutiva-colar">Ler a resposta</button></div>
+      <p class="dica">Ela respondeu só por escrito? Marque você mesma:</p>
       <textarea id="comentarioManual" rows="2" placeholder="O que a direção pediu (se pediu alterações)"></textarea>
       <div class="linha-bts"><button class="botao claro" data-acao="marcar-aprovada" data-id="${p.id}">Foi aprovada</button><button class="botao claro" data-acao="marcar-alterar" data-id="${p.id}">Pediu alterações</button></div></details>` : "";
   return `<section class="cartao aprov aprov-${a?.status || "nada"}">
@@ -184,7 +191,7 @@ function trazerHtml(E, p) {
     <p class="dica">Elas entram no fim desta prova, como cópia (mudar aqui não muda a outra prova).</p></section>`;
 }
 
-export function telaEditar(E, p, trazer = false) {
+export function telaEditar(E, p, trazer = false, colar = false) {
   return `
   <div class="topo-tela">
     <a class="voltar" href="#provas">${icone("esq")} Provas</a>
@@ -192,7 +199,7 @@ export function telaEditar(E, p, trazer = false) {
   </div>
   <h1>Revisar a prova</h1>
   <p class="dica">Confira se o app separou as questões direito. Tudo que mudar aqui vale para todas as adaptações.</p>
-  ${painelAprovacao(E, p)}
+  ${painelAprovacao(E, p, colar)}
   <section class="cartao dados-prova">
     <label class="campo largo">Nome para você achar depois <input type="text" value="${esc(p.nome)}" data-p="nome"></label>
     <label class="campo largo">Título que sai na prova <input type="text" value="${esc(p.titulo)}" data-p="titulo"></label>

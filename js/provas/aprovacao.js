@@ -70,6 +70,14 @@ export function limparDevolutiva(d) {
   return { id: d.id, pid: d.pid, ver: inteiro(d.ver, 1, 999, 1), st: d.st === "aprovada" ? "aprovada" : "alterar", c: str(d.c, 3000), quando: inteiro(d.quando, 0, 9e15, 0) };
 }
 
+// Acha o código de um link colado (aceita o e-mail inteiro e links "protegidos" do Outlook).
+export function codigoDoLink(t, tipo) {
+  let s = String(t || "");
+  try { s = decodeURIComponent(s); } catch { /* fica como veio */ }
+  const m = s.match(new RegExp(`#${tipo}=([A-Za-z0-9_-]+)`));
+  return m ? m[1] : "";
+}
+
 // A professora aplica a devolutiva na prova. Devolve o que aconteceu.
 export function aplicarDevolutiva(p, dev) {
   const a = p.aprovacao;

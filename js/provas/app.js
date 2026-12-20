@@ -8,9 +8,10 @@ import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
 import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
-import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido } from "./aprovacao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
-import { papelHtml } from "./papel.js";
+import { papelHtml, esc } from "./papel.js";
+import { icone } from "./icones.js";
 import { telaInicio, telaEditar, telaAdaptar, telaPerfis, telaAjustes, telaRecebidas, telaResultado, telaAprovacoes, telaPedido } from "./telas.js";
 import { abrirModo, fecharModo, provaTravada } from "./aluno.js";
 import { pedirPermanencia, dadosPermanentes, salvarCopia } from "./copia.js";
@@ -26,6 +27,7 @@ let ctx = { turma: () => null, professora: () => "" };
 const naArea = () => document.body.dataset.area === "provas";
 const sessao = {};          // por prova: { aj, atalhos, alunoId } (atalhos não ficam salvos)
 let trazerAberto = "";      // prova com o painel "trazer questões" aberto
+let colarAberto = "";       // prova com a caixa "cole o link da direção" aberta
 
 // ---------- guardar ----------
 let tempo = null;
@@ -104,7 +106,7 @@ export function desenhar() {
   document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
 
   if (["editar", "adaptar"].includes(tela) && !p) { location.hash = "#provas"; return; }
-  if (tela === "editar") app.innerHTML = subnav(tela) + telaEditar(E, p, trazerAberto === p.id);
+  if (tela === "editar") { app.innerHTML = subnav(tela) + telaEditar(E, p, trazerAberto === p.id, colarAberto === p.id); if (colarAberto === p.id) { colarAberto = ""; document.getElementById("colarDevolutiva")?.focus(); } }
   else if (tela === "adaptar") {
     const s = sessaoDe(p);
     const m = montar(paraMontar(p), s.aj);
@@ -370,7 +372,7 @@ async function receberDevolutiva(cod) {
   let dev;
   try { dev = limparDevolutiva(await decodificar(cod)); } catch { avisar("Esta resposta da direção está incompleta."); return false; }
   const p = E.provas.find((x) => x.id === dev.pid);
-  if (!p) { avisar("Esta resposta é de uma prova que não está neste aparelho."); return false; }
+  if (!p) { telaRespostaFora(dev, cod); return true; }
   const r = aplicarDevolutiva(p, dev);
   if (r === "desconhecida") { avisar("Não achei este pedido de aprovação nesta prova."); return false; }
   guardar(true);
@@ -378,6 +380,39 @@ async function receberDevolutiva(cod) {
   avisar(r === "antiga" ? `Resposta de uma versão anterior de "${nome}" registrada.` : r === "aprovada" ? `"${nome}" foi aprovada.` : `"${nome}": a direção pediu alterações.`);
   navegar(r === "alterar" ? `#prova-editar/${p.id}` : "#provas");
   return true;
+}
+
+// O link da direção abriu fora do app onde a prova está (no iPhone: Safari ou app do e-mail,
+// e a prova está no app da Tela de Início). Mostra o que ela disse e ajuda a levar o link para lá.
+let linkFora = "";
+function telaRespostaFora(dev, cod) {
+  linkFora = `${endereco()}#d=${cod}`;
+  document.body.dataset.area = "provas";
+  document.body.dataset.tela = "provas-fora";
+  app.innerHTML = `<section class="cartao">
+    <h1>Resposta da direção</h1>
+    <p class="selo-aprov selo-${dev.st === "aprovada" ? "aprovada" : "alterar"}">${dev.st === "aprovada" ? "Aprovada" : "Pediu alterações"}</p>
+    ${dev.c ? `<p class="comentario">${esc(dev.c)}</p>` : ""}
+    <p>A prova não está aqui: este link abriu fora do app onde você fez a prova (no iPhone, ele abre no Safari ou no app do e-mail).</p>
+    <p><b>Para registrar na prova:</b></p>
+    <ol>
+      <li>Toque em <b>Copiar o link</b>.</li>
+      <li>Abra o Controle de Classe pelo ícone da Tela de Início.</li>
+      <li>Em Provas, na prova, toque em <b>Colar a resposta da direção</b>.</li>
+    </ol>
+    <div class="linha-bts"><button class="botao" data-acao="copiar-link-fora">${icone("copia")} Copiar o link</button></div>
+  </section>`;
+}
+
+// Professora tocou em "Colar a resposta da direção": lê o link copiado (o iPhone pergunta "Colar?").
+async function colarDevolutiva(id) {
+  let t = "";
+  try { t = await navigator.clipboard.readText(); } catch { /* sem permissão: vai para a caixa de colar */ }
+  const cod = codigoDoLink(t, "d");
+  if (cod) return receberDevolutiva(cod);
+  colarAberto = id;
+  avisar("Não achei o link copiado. Cole aqui o link do e-mail da direção.");
+  if (rota().tela === "editar" && rota().id === id) desenhar(); else location.hash = `#prova-editar/${id}`;
 }
 
 // Resposta do aluno que voltou (#r=... ou colada): guarda e mostra corrigida.
@@ -500,6 +535,17 @@ document.addEventListener("click", async (e) => {
       if (!ped || !(await confirmar("Tirar este pedido do seu painel?", "Tirar"))) return;
       E.aprovacoes = E.aprovacoes.filter((x) => x !== ped); guardar(true);
       location.hash = "#provas-aprovacoes"; return desenhar();
+    }
+    case "colar-devolutiva": return colarDevolutiva(b.dataset.id);
+    case "devolutiva-colar": {
+      const cod = codigoDoLink(document.getElementById("colarDevolutiva")?.value, "d");
+      if (!cod) { avisar("Não achei o link da direção no que foi colado. Copie o link que veio no e-mail dela."); return; }
+      return receberDevolutiva(cod);
+    }
+    case "copiar-link-fora": {
+      try { await navigator.clipboard.writeText(linkFora); avisar("Link copiado. Agora abra o app pela Tela de Início."); }
+      catch { avisar("Não consegui copiar. Toque e segure o link no e-mail e escolha Copiar."); }
+      return;
     }
     case "resp-colar": {
       const cod = codigoDaResposta(document.getElementById("colarResp")?.value);

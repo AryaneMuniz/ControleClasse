@@ -17,6 +17,7 @@
   --borda: #c6cfe6;
   --campo: #f6f8fc;
   --raio: 12px;
+  --altura-abas: 62px;
   --topo: env(safe-area-inset-top, 0px);
 }
 :root {
@@ -80,8 +81,11 @@ p { margin: 6px 0 14px; }
   background: var(--azul-forte); color: #fff;
   padding: calc(var(--topo) + 10px) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
 }
-.marca { display: flex; align-items: center; gap: 10px; max-width: 980px; margin: 0 auto; flex-wrap: wrap; }
-.marca strong { font-size: 24px; font-weight: 800; margin-right: auto; }
+.marca { display: flex; align-items: center; gap: 10px; max-width: 980px; margin: 0 auto; }
+.marca strong { font-size: 24px; font-weight: 800; margin-right: auto; flex: 1; }
+@media (max-width: 480px) { .marca { gap: 8px; } .marca strong { font-size: 19px; line-height: 1; } /* no celular o nome quebra em 2 linhas */ #turmaSel { max-width: 38vw; font-size: 15px; padding: 7px 28px 7px 12px; } }
+.bt-tema { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: none; color: #fff; border: 1px solid rgb(255 255 255 / .35); cursor: pointer; padding: 0; }
+.bt-tema .ic { width: 21px; height: 21px; }
 .logo {
   width: 30px; height: 30px; border-radius: 8px; flex: none;
   background: #fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><path d="M9 0v30" stroke="%23d62839" stroke-width="2"/><path d="M0 10h30M0 18h30M0 26h30" stroke="%23c9d6f2" stroke-width="1.5"/><path d="M12 15l4 4 8-9" fill="none" stroke="%230d1b4c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/cover;
@@ -113,9 +117,10 @@ p { margin: 6px 0 14px; }
 .abas a[aria-current=page] { color: var(--azul); }
 .abas a[aria-current=page]::before { content: ""; position: absolute; top: -5px; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--margem); }
 body[data-tela=config] .abas, body[data-tela=config] #turmaSel { display: none; }
+body[data-tela=config] .rodape { bottom: env(safe-area-inset-bottom, 0px); }
 
 /* ---------- Folha de caderno ---------- */
-main { max-width: 980px; margin: 0 auto; padding: 16px max(12px, env(safe-area-inset-left)) 120px; }
+main { max-width: 980px; margin: 0 auto; padding: 16px max(12px, env(safe-area-inset-left)) calc(170px + env(safe-area-inset-bottom, 0px)); }
 .folha {
   position: relative; background: var(--folha); border-radius: var(--raio);
   padding: 20px 18px 22px 34px; margin-bottom: 16px;
@@ -210,8 +215,9 @@ label.botao { margin: 4px 0; }
 }
 
 .rodape {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 4;
-  padding: 10px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left));
+  position: fixed; left: 0; right: 0; z-index: 4;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom, 0px)); /* fica em cima das abas */
+  padding: 10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
   background: linear-gradient(transparent, var(--fundo) 30%);
 }
 .rodape .botao { max-width: 640px; display: flex; margin: 0 auto; box-shadow: 0 6px 18px -8px rgb(20 40 140 / .6); }
@@ -251,7 +257,7 @@ dialog::backdrop { background: rgb(10 15 40 / .45); }
 dialog p { font-size: 17px; margin: 0 0 8px; }
 dialog .acoes { justify-content: flex-end; }
 #aviso {
-  position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom, 0px)); z-index: 10;
+  position: fixed; left: 50%; bottom: calc(var(--altura-abas) + 84px + env(safe-area-inset-bottom, 0px)); z-index: 10;
   transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
   background: var(--tinta); color: var(--folha); font-weight: 700; padding: 12px 18px; border-radius: 999px;
   max-width: calc(100vw - 32px); text-align: center; transition: opacity .2s, transform .2s;
