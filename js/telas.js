@@ -269,7 +269,7 @@ export function telaTurma(E, t) {
       <button class="chip" data-acao="novaTurma">${icone("mais")} Nova turma</button>
       ${E.turmas.length > 1 ? `<button class="chip perigo" data-acao="excluirTurma">${icone("lixo")} Excluir a turma ${esc(t.nome)}</button>` : ""}
     </div>
-    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (o botão redondo no topo do Início).</p>
+    <p class="dica">Observações, assinatura, textos das mensagens e cópia de segurança ficam em Ajustes (os três pontinhos no topo do Início).</p>
   </section>`;
 }
 
@@ -283,9 +283,14 @@ export function previaFamilia(E) {
   return mensagemAluno({ nome: "Ana Clara Souza", data: "2026-03-10", hoje: "2026-03-10", s: { tipo: "obs", obs: "Não fez a lição de casa", nota: "" }, assinatura: E.professora, modelo: E.aj.familia });
 }
 
-export function telaAjustes(E) {
+// Cada parte dos Ajustes (menos a assinatura) vira um título que abre e fecha.
+// abertos = partes que a professora abriu (continuam abertas quando a tela redesenha).
+const emPartes = (html, abertos) => html.replace(/<section class="folha">\s*<h2>([^<]+)<\/h2>([\s\S]*?)<\/section>/g,
+  (_, t, corpo) => `<details class="folha secao" data-secao="${t}"${abertos.has(t) ? " open" : ""}><summary><h2>${t}</h2></summary>${corpo}</details>`);
+
+export function telaAjustes(E, abertos = new Set()) {
   const a = E.aj;
-  return `
+  return emPartes(`
   <section class="folha">
     <h1>Ajustes</h1>
     <label for="professora">Como você assina as mensagens</label>
@@ -366,6 +371,12 @@ export function telaAjustes(E) {
   </section>
 
   <section class="folha">
+    <h2>Provas</h2>
+    <p class="dica">Nome e logo do colégio, e-mail da direção, senha do link do aluno e privacidade.</p>
+    <a class="botao claro" href="#provas-ajustes">${icone("ajustes")} Abrir os ajustes das provas</a>
+  </section>
+
+  <section class="folha">
     <h2>Aparência</h2>
     <p class="rotulo">Tema</p>
     <div class="segmento">
@@ -388,7 +399,7 @@ export function telaAjustes(E) {
       <label class="botao claro" for="arquivoBackup">${icone("refazer")} Restaurar de um arquivo</label>
     </div>
     <div class="atalhos"><button class="chip perigo" data-acao="apagarTudo">${icone("lixo")} Apagar tudo deste aparelho</button></div>
-  </section>`;
+  </section>`, abertos);
 }
 
 // ---------- Início (resumo + estatísticas) ----------

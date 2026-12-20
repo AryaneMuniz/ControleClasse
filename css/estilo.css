@@ -393,3 +393,12 @@ td a { color: var(--azul); font-weight: 700; }
 .pronta > textarea { margin-top: 4px; }
 .modelo { border-top: 1.5px solid var(--pauta); padding-top: 10px; margin-top: 10px; }
 .modelo .aluno { margin-bottom: 6px; }
+
+/* ---------- Ajustes em partes (abre e fecha) ---------- */
+.secao > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.secao > summary::-webkit-details-marker { display: none; }
+.secao > summary h2 { margin: 0; font-size: 20px; }
+.secao > summary::after { content: ""; width: 10px; height: 10px; border-right: 2.5px solid var(--azul); border-bottom: 2.5px solid var(--azul); transform: rotate(45deg); margin: -6px 6px 0 0; transition: transform .15s; flex: none; }
+.secao[open] > summary::after { transform: rotate(-135deg); margin-top: 6px; }
+.secao[open] > summary { margin-bottom: 10px; }
+.folha.secao { padding-top: 14px; padding-bottom: 14px; }

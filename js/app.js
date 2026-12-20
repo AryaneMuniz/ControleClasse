@@ -22,7 +22,8 @@ let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" 
 let busca = "";  // filtro de nome na Chamada
 let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
-let mp = { modelo: "", para: "turma" };     // Mensagem pronta escolhida em Mensagens
+let mp = { modelo: "", para: "turma" };
+const abertos = new Set();                  // partes dos Ajustes abertas     // Mensagem pronta escolhida em Mensagens
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
 const turma = () => E.turmas.find((t) => t.id === E.turmaAtual) || E.turmas[0];
@@ -59,7 +60,7 @@ function desenhar() {
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
     tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp) :
-    tela === "ajustes" ? telaAjustes(E) :
+    tela === "ajustes" ? telaAjustes(E, abertos) :
     telaTurma(E, t);
   document.querySelectorAll(".msg textarea, .geral textarea, .pronta textarea, .modelo textarea").forEach(crescer);
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
@@ -296,6 +297,12 @@ app.addEventListener("click", (e) => {
   const b = e.target.closest("[data-acao]");
   if (b && acoes[b.dataset.acao]) acoes[b.dataset.acao](b, e);
 });
+
+// Ajustes: lembra quais partes estão abertas (o "toggle" não sobe, por isso a captura).
+app.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (d.dataset?.secao) d.open ? abertos.add(d.dataset.secao) : abertos.delete(d.dataset.secao);
+}, true);
 
 // Caixinhas e menus: muda o registro e redesenha (para atualizar o placar).
 app.addEventListener("change", (e) => {

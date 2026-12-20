@@ -64,8 +64,7 @@ export function telaInicio(E) {
   const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
   return `
   <section class="boas-vindas">
-    <h1>Provas</h1>
-    <p>Abra a prova em Word, confira as questões e escolha as adaptações de cada aluno. Sai em Word, PDF para imprimir ou por link, no celular ou tablet do aluno (com leitura em voz alta).</p>
+    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word, PDF ou link para o tablet do aluno.</p>
     <div class="acoes-inicio">
       <label class="botao grande" for="arquivoWord">${icone("word")} Abrir prova do Word</label>
       <button class="botao claro" data-acao="prova-branco">${icone("mais")} Começar em branco</button>
@@ -84,7 +83,6 @@ export function telaInicio(E) {
         <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar</a>
         <a class="botao claro" href="#prova-editar/${p.id}">${icone("editar")} Revisar</a>
         ${botoesAprovacao(E, p)}
-        <button class="botao icone-so claro" data-acao="prova-apagar" data-id="${p.id}" aria-label="Apagar prova">${icone("lixo")}</button>
       </div>
     </li>`).join("")}</ul>`
     : `<p class="vazio">Nenhuma prova ainda. Abra o arquivo do Word da prova para começar.</p>`}`;
@@ -101,8 +99,9 @@ function botoesAprovacao(E, p) {
   const a = situacao(p);
   if (a?.status === "aprovada" && !a.mudou) return "";
   const rot = a ? "Pedir de novo" : "Pedir aprovação";
-  const colar = a?.status === "aguardando" ? `<button class="botao" data-acao="colar-devolutiva" data-id="${p.id}">${icone("check")} Colar a resposta da direção</button>` : "";
-  return colar + (E.emailDirecao ? `<button class="botao claro" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${rot}</button>`
+  // Aguardando: o que importa é receber a resposta (pedir de novo fica no Revisar).
+  if (a?.status === "aguardando") return `<button class="botao claro" data-acao="colar-devolutiva" data-id="${p.id}">${icone("check")} Colar a resposta da direção</button>`;
+  return (E.emailDirecao ? `<button class="botao claro" data-acao="pedir-aprovacao-email" data-id="${p.id}">${icone("check")} ${rot}</button>`
     : `<button class="botao claro" data-acao="pedir-aprovacao" data-id="${p.id}">${icone("check")} ${rot}</button>`);
 }
 // No Revisar: o que a direção disse e como marcar à mão (quando ela responde só por e-mail).
@@ -212,7 +211,8 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   ${trazer ? trazerHtml(E, p) : `<button class="botao claro" data-acao="trazer-abrir">${icone("copia")} Trazer questões de outra prova</button>`}
   <div class="entre"><button class="botao mini claro" data-acao="q-mais" data-depois="">${icone("mais")} Questão no começo</button></div>
   ${p.questoes.map((q, i) => questaoEditor(q, i, p.questoes.length)).join("")}
-  <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar esta prova</a></div>`;
+  <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar esta prova</a></div>
+  <div class="rodape-tela"><button class="botao claro perigo-texto" data-acao="prova-apagar" data-id="${p.id}">${icone("lixo")} Apagar esta prova</button></div>`;
 }
 
 // ---------- Adaptar ----------
@@ -295,7 +295,7 @@ export function telaPerfis(E, turma) {
       ${historico(E, a)}
     </li>`;
   return `
-  <h1>Alunos com prova adaptada</h1>
+  <h1>Adaptações dos alunos</h1>
   <p class="dica">${turma ? `Turma ${esc(turma.nome)} (a mesma da Chamada). ` : ""}Cada aluno guarda só as adaptações que funcionam para ele. Nenhum diagnóstico fica salvo. Para guardar, escolha as adaptações na tela "Adaptar" de uma prova e toque em "Guardar adaptações".</p>
   ${daTurma.length ? `<ul class="lista-perfis">${ordem(daTurma).map(cartao).join("")}</ul>` : `<p class="vazio">Nenhum aluno ${turma ? "desta turma " : ""}com adaptações ainda.</p>`}
   ${outros.length ? `<h2>Outros <small>${outros.length}</small></h2><ul class="lista-perfis">${ordem(outros).map(cartao).join("")}</ul>` : ""}
@@ -316,7 +316,8 @@ function historico(E, a) {
 // ---------- Ajustes ----------
 export function telaAjustes(E, permanente) {
   return `
-  <h1>Ajustes</h1>
+  <a class="voltar" href="#ajustes">${icone("esq")} Ajustes</a>
+  <h1>Ajustes das provas</h1>
   <section class="cartao">
     <h3>Cabeçalho das provas</h3>
     <label class="campo largo">Nome do colégio <input type="text" value="${esc(E.escola)}" data-e="escola"></label>
@@ -370,7 +371,7 @@ export function telaAjustes(E, permanente) {
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem lá em cima) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, no ⋯ do Início) já leva as provas, as adaptações, as respostas e as aprovações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">

@@ -334,3 +334,4 @@ body:not(.com-aprovacoes) .so-direcao { display: none; }
 .leitura-q > li { margin-bottom: 16px; } .leitura img { max-width: min(100%, 420px); border-radius: 8px; background: #fff; }
 .leitura-alts { list-style: none; padding-left: 4px; } .leitura-alts .correta { color: var(--pv7); }
 .leitura-vf { list-style: none; padding-left: 4px; }
+.botao.perigo-texto { color: var(--margem); border-color: var(--margem); }

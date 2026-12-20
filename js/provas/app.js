@@ -85,8 +85,8 @@ const cabecalho = (p) => ({ escola: E.escola, professora: E.professora || ctx.pr
 
 // Abas de dentro da área Provas.
 function subnav(tela) {
-  const abas = [["provas", "Provas"], ["provas-respostas", "Respostas"], ["provas-alunos", "Alunos"],
-    ...(E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : []), ["provas-ajustes", "Ajustes"]];
+  const abas = [["provas", "Provas"], ["provas-respostas", "Respostas"], ["provas-alunos", "Adaptações"],
+    ...(E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : [])];   // os ajustes das provas abrem pelos Ajustes gerais
   const atual = { inicio: "provas", editar: "provas", adaptar: "provas", respostas: "provas-respostas", resultado: "provas-respostas",
     alunos: "provas-alunos", aprovacoes: "provas-aprovacoes", pedido: "provas-aprovacoes", ajustes: "provas-ajustes" }[tela];
   return `<nav class="subnav" aria-label="Provas">${abas.map(([h, t]) => `<a href="#${h}"${h === atual ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
@@ -458,7 +458,8 @@ document.addEventListener("click", async (e) => {
     case "prova-apagar": {
       const alvo = E.provas.find((x) => x.id === b.dataset.id);
       if (!alvo || !(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}" deste aparelho?`, "Apagar"))) return;
-      E.provas = E.provas.filter((x) => x !== alvo); guardar(true); return desenhar();
+      E.provas = E.provas.filter((x) => x !== alvo); guardar(true);
+      return rota().tela === "inicio" ? desenhar() : navegar("#provas");
     }
     case "q-mais": {
       const i = b.dataset.depois ? p.questoes.findIndex((x) => x.id === b.dataset.depois) + 1 : 0;
