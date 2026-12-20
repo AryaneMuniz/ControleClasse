@@ -343,3 +343,13 @@ body.so-direcao main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0
 
 /* Botão que já montou o link e espera o segundo toque (iPhone) */
 .botao.pronto-tocar { background: var(--margem); border-color: var(--margem); color: #fff; }
+
+/* Adaptações de uma prova: itens à parte, embaixo da original */
+.adaptadas { list-style: none; padding: 0; margin: 10px 0 0; flex-basis: 100%; display: grid; gap: 8px; }
+.adaptada { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-left: 3px solid var(--azul); border-radius: 10px; background: color-mix(in srgb, var(--azul) 6%, transparent); }
+.adaptada-txt { flex: 1 1 220px; min-width: 0; }
+.adaptada-txt h4 { margin: 0; font-size: 15px; }
+.adaptada-txt p { margin: 2px 0 0; }
+.adaptada-bts { display: flex; gap: 6px; flex-wrap: wrap; }
+.adaptada-bts .botao { padding: 6px 10px; font-size: 14px; min-height: 36px; }
+.sub-h1 { display: block; font-size: 16px; font-weight: 600; color: var(--azul); margin-top: 2px; }

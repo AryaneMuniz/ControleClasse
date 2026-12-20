@@ -1,7 +1,7 @@
 // telas.js — desenha as telas (só HTML; quem reage aos toques é o app.js).
 
 import { icone } from "./icones.js";
-import { ATALHOS, ORIENTACOES } from "./adaptacoes.js";
+import { ATALHOS, ORIENTACOES, PADRAO } from "./adaptacoes.js";
 import { esc } from "./papel.js";
 import { corrigir, numBR, letraDe } from "./correcao.js";
 import { situacao } from "./aprovacao.js";
@@ -59,7 +59,31 @@ export function resumoAj(aj) {
 }
 
 // ---------- Início ----------
-export function telaInicio(E) {
+// Adaptações de uma prova, cada uma um item com os próprios botões.
+const rotuloAd = (E, ad, turma) => {
+  const al = E.alunos.find((a) => a.id === ad.alunoId);
+  const quem = al ? nomeDo(al, turma) : "";
+  return ad.nome?.trim() ? `${ad.nome.trim()}${quem && quem !== ad.nome.trim() ? ` (${quem})` : ""}` : quem || "Sem nome";
+};
+function listaAdaptadas(E, p, turma) {
+  const ads = p.adaptadas || [];
+  if (!ads.length) return "";
+  return `<ul class="adaptadas">${ads.map((ad) => {
+    const d = `data-prova="${p.id}" data-ad="${ad.id}"`;
+    return `<li class="adaptada">
+      <div class="adaptada-txt"><h4>Adaptada · ${esc(rotuloAd(E, ad, turma))}</h4>
+        <p class="dica">${esc(resumoAj({ ...PADRAO, ...(ad.aj || {}) }))}${ad.aj?.questoes ? ` · ${ad.aj.questoes.length} de ${p.questoes.length} questões` : ""}</p></div>
+      <div class="adaptada-bts">
+        <button class="botao claro" data-acao="baixar-word" ${d}>${icone("word")} Word</button>
+        <button class="botao claro" data-acao="imprimir" ${d}>${icone("imprimir")} PDF</button>
+        <button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>
+        <a class="botao claro" href="#prova-adaptar/${p.id}/${ad.id}">${icone("adaptar")} Ajustar</a>
+      </div>
+    </li>`;
+  }).join("")}</ul>`;
+}
+
+export function telaInicio(E, turma) {
   const falta = !E.escola || !E.logo;
   const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
   return `
@@ -80,10 +104,11 @@ export function telaInicio(E) {
         ${seloAprovacao(p)}
       </div>
       <div class="prova-bts">
-        <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar</a>
+        <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Adaptar para outro aluno" : "Adaptar"}</a>
         <a class="botao claro" href="#prova-editar/${p.id}">${icone("editar")} Revisar</a>
         ${botoesAprovacao(E, p)}
       </div>
+      ${listaAdaptadas(E, p, turma)}
     </li>`).join("")}</ul>`
     : `<p class="vazio">Nenhuma prova ainda. Abra o arquivo do Word da prova para começar.</p>`}`;
 }
@@ -194,7 +219,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   return `
   <div class="topo-tela">
     <a class="voltar" href="#provas">${icone("esq")} Provas</a>
-    <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar esta prova</a>
+    <a class="botao" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a>
   </div>
   <h1>Revisar a prova</h1>
   <p class="dica">Confira se o app separou as questões direito. Tudo que mudar aqui vale para todas as adaptações.</p>
@@ -211,7 +236,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   ${trazer ? trazerHtml(E, p) : `<button class="botao claro" data-acao="trazer-abrir">${icone("copia")} Trazer questões de outra prova</button>`}
   <div class="entre"><button class="botao mini claro" data-acao="q-mais" data-depois="">${icone("mais")} Questão no começo</button></div>
   ${p.questoes.map((q, i) => questaoEditor(q, i, p.questoes.length)).join("")}
-  <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} Adaptar esta prova</a></div>
+  <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a></div>
   <div class="rodape-tela"><button class="botao claro perigo-texto" data-acao="prova-apagar" data-id="${p.id}">${icone("lixo")} Apagar esta prova</button></div>`;
 }
 
@@ -224,20 +249,25 @@ function campoAj(c, aj) {
 // Nome do aluno para mostrar: o da turma (Chamada), se o perfil estiver ligado a ele.
 const nomeDo = (a, turma) => turma?.alunos.find((x) => x.id === a.classeId)?.nome || a.apelido;
 
-export function telaAdaptar(E, p, s, m, turma) {
+export function telaAdaptar(E, p, ad, s, m, turma) {
   const aj = s.aj;
   const perfil = E.alunos.find((a) => a.id === s.alunoId);
   const escolhidas = aj.questoes;
+  const outras = (p.adaptadas || []).filter((x) => x !== ad && !x.nova);
+  const quem = ad.nome?.trim() || (perfil ? nomeDo(perfil, turma) : "");
   return `
   <div class="topo-tela">
     <a class="voltar" href="#provas">${icone("esq")} Provas</a>
     <a class="voltar" href="#prova-editar/${p.id}">${icone("editar")} Revisar questões</a>
   </div>
-  <h1>${esc(p.nome || p.titulo || "Prova")}</h1>
+  <h1>${esc(p.nome || p.titulo || "Prova")}<small class="sub-h1">${quem ? `Adaptada para ${esc(quem)}` : "Nova adaptação"}</small></h1>
+  <p class="dica">Cada adaptação fica separada, embaixo da prova na lista. As questões vêm da prova original: se você corrigir a prova, todas as adaptações saem corrigidas.${outras.length ? ` Esta prova já tem ${outras.length === 1 ? "outra adaptação" : `outras ${outras.length} adaptações`}: ${outras.map((x) => esc(rotuloAd(E, x, turma))).join(", ")}.` : ""}</p>
   <div class="adaptar">
     <div class="controles">
       <section class="cartao">
         <h3>Para quem é</h3>
+        <label class="op-sel"><span>Nome desta adaptação (opcional)</span><input type="text" id="adNome" value="${esc(ad.nome || "")}" maxlength="40" placeholder="Ex.: Grupo da leitura em voz"></label>
+        <p class="dica">Use para um grupo de alunos com as mesmas adaptações. Para um aluno só, basta escolher o perfil abaixo.</p>
         <label class="op-sel"><span>Perfil do aluno</span><select id="perfilSel"><option value="">Nenhum (escolher agora)</option>${[...E.alunos].sort((a, b) => nomeDo(a, turma).localeCompare(nomeDo(b, turma), "pt-BR")).map((a) => `<option value="${a.id}"${a.id === s.alunoId ? " selected" : ""}>${esc(nomeDo(a, turma))}</option>`).join("")}</select></label>
         <p class="sub-tit">Atalhos</p>
         <div class="chips">${Object.entries(ATALHOS).map(([k, a]) => `<button class="chip" data-atalho="${k}" aria-pressed="${s.atalhos.includes(k)}">${esc(a.nome)}<small>${esc(a.cid)}</small></button>`).join("")}</div>
@@ -267,6 +297,11 @@ export function telaAdaptar(E, p, s, m, turma) {
         <button class="botao" data-acao="baixar-word">${icone("word")} Baixar Word</button>
         <button class="botao" data-acao="imprimir">${icone("imprimir")} Imprimir ou PDF</button>
         <button class="botao" data-acao="enviar-link">${icone("copia")} Enviar link</button>
+      </div>
+      <div class="linha-bts">
+        <button class="botao claro" data-acao="adapt-nova">${icone("mais")} Adaptar para outro aluno</button>
+        <button class="botao claro" data-acao="adapt-nova" data-copiar="1">${icone("copia")} Copiar esta e mudar</button>
+        <button class="botao claro perigo-texto" data-acao="adapt-apagar">${icone("lixo")} Apagar esta adaptação</button>
       </div>
       <div class="link-opcoes">
         <label class="op-sel"><span>O link abre</span><select id="validadeSel">${[["hoje", "Só hoje"], ["7", "Por 7 dias"], ["30", "Por 30 dias"], ["0", "Sem prazo"]].map(([v, t]) => `<option value="${v}"${(p.validade ?? "7") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>

@@ -25,7 +25,7 @@ let modoLink = false;        // aberto por um link de prova: só a prova, nada d
 // Ligação com a Chamada (turmas e alunos), preenchida pelo app principal em iniciar().
 let ctx = { turma: () => null, professora: () => "" };
 const naArea = () => document.body.dataset.area === "provas";
-const sessao = {};          // por prova: { aj, atalhos, alunoId } (atalhos não ficam salvos)
+const sessao = {};          // por adaptação: { aj, atalhos, alunoId } (atalhos não ficam salvos)
 let trazerAberto = "";      // prova com o painel "trazer questões" aberto
 let colarAberto = "";       // prova com a caixa "cole o link da direção" aberta
 
@@ -56,17 +56,39 @@ function confirmar(texto, sim = "Sim") {
 const ROTAS = { provas: "inicio", "prova-editar": "editar", "prova-adaptar": "adaptar", "provas-alunos": "alunos", "provas-ajustes": "ajustes",
   "provas-respostas": "respostas", "prova-resultado": "resultado", "provas-aprovacoes": "aprovacoes", "prova-pedido": "pedido" };
 const rota = () => {
-  const [tela, id] = location.hash.slice(1).split("/");
-  return { tela: ROTAS[tela] || "inicio", id };
+  const [tela, id, sub] = location.hash.slice(1).split("/");
+  return { tela: ROTAS[tela] || "inicio", id, sub };
 };
 // O endereço é da área Provas? (inclui os links: prova #p=, resposta #r=, pedido #a=, devolutiva #d=)
 export const ehDeProvas = (h = location.hash) => /^#[prad]=/.test(h) || h.slice(1).split("/")[0] in ROTAS;
 export const emModoLink = () => modoLink;
 const provaAtual = () => E.provas.find((p) => p.id === rota().id);
 
-function sessaoDe(p) {
-  return (sessao[p.id] ||= { aj: { ...structuredClone(PADRAO), ...(p.aj || {}) }, atalhos: [], alunoId: p.alunoId || "" });
+// ---------- adaptações ----------
+// Cada prova tem várias adaptações (uma por aluno ou por grupo), cada uma um item à parte.
+// As questões vêm sempre da prova: corrigir a prova corrige todas.
+const adaptadasDe = (p) => (p.adaptadas ||= []);
+const adAtual = (p) => p && adaptadasDe(p).find((a) => a.id === rota().sub);
+function novaAdaptacao(p, base) {
+  const ad = { id: novoId(), nome: "", alunoId: "", aj: base ? structuredClone(base.aj) : {}, nova: true };
+  adaptadasDe(p).push(ad);
+  return ad;
 }
+// Adaptação aberta e sem mexer nada: some da lista (não vira item vazio).
+function limparNovas() {
+  let mudou = false;
+  for (const p of E.provas) {
+    const antes = adaptadasDe(p).length;
+    p.adaptadas = p.adaptadas.filter((a) => !a.nova);
+    if (p.adaptadas.length !== antes) mudou = true;
+  }
+  if (mudou) guardar();
+}
+function sessaoDe(ad) {
+  return (sessao[ad.id] ||= { aj: { ...structuredClone(PADRAO), ...(ad.aj || {}) }, atalhos: [], alunoId: ad.alunoId || "" });
+}
+// Guarda o que está na tela na adaptação.
+function guardarAd(ad, s) { ad.aj = s.aj; ad.alunoId = s.alunoId; delete ad.nova; guardar(); }
 
 // A prova como o montar() espera: só os campos do tipo escolhido.
 function paraMontar(p) {
@@ -110,11 +132,16 @@ export function desenhar() {
   document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#provas" ? "page" : "false"));
 
   if (["editar", "adaptar"].includes(tela) && !p) { location.hash = "#provas"; return; }
+  if (tela === "adaptar" && !adAtual(p)) {           // "Adaptar" sem dizer qual: começa uma nova
+    const ad = novaAdaptacao(p);
+    history.replaceState(null, "", `#prova-adaptar/${p.id}/${ad.id}`);
+  }
   if (tela === "editar") { app.innerHTML = subnav(tela) + telaEditar(E, p, trazerAberto === p.id, colarAberto === p.id); if (colarAberto === p.id) { colarAberto = ""; document.getElementById("colarDevolutiva")?.focus(); } }
   else if (tela === "adaptar") {
-    const s = sessaoDe(p);
+    const ad = adAtual(p);
+    const s = sessaoDe(ad);
     const m = montar(paraMontar(p), s.aj);
-    app.innerHTML = subnav(tela) + telaAdaptar(E, p, s, m, ctx.turma());
+    app.innerHTML = subnav(tela) + telaAdaptar(E, p, ad, s, m, ctx.turma());
     const prev = document.getElementById("previa");
     prev.innerHTML = papelHtml(m, cabecalho(p));
     encaixarPrevia();
@@ -133,7 +160,7 @@ export function desenhar() {
     app.innerHTML = subnav(tela) + telaResultado(E, res);
   }
   else if (tela === "ajustes") app.innerHTML = subnav(tela) + telaAjustes(E, permanente);
-  else app.innerHTML = subnav(tela) + telaInicio(E);
+  else { limparNovas(); app.innerHTML = subnav(tela) + telaInicio(E, ctx.turma()); }
   if (tela === "editar" && desenhar.manter) scrollTo(0, rolagem);
   desenhar.manter = false;
   document.querySelectorAll("textarea[data-qc], textarea[data-p]").forEach(crescer);
@@ -201,27 +228,29 @@ function wordNormal(p) {
   const bytes = gerarDocx(montar(pm, structuredClone(PADRAO)), { ...cabecalho(p), logo: E.logo ? bytesDaImagem(E.logo) : null });
   return new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
-const nomeArq = (p, s) => {
-  const al = E.alunos.find((a) => a.id === s.alunoId);
-  return `${p.nome || p.titulo || "prova"} - adaptada${al ? " - " + al.apelido : ""}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+// Nome da adaptação: o que a professora escreveu, ou o aluno.
+const rotuloAd = (ad) => ad.nome?.trim() || E.alunos.find((a) => a.id === ad.alunoId)?.apelido || "";
+const nomeArq = (p, ad) => {
+  const r = rotuloAd(ad);
+  return `${p.nome || p.titulo || "prova"} - adaptada${r ? " - " + r : ""}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
 };
 
-function baixarWord(p) {
-  const s = sessaoDe(p);
+function baixarWord(p, ad) {
+  const s = sessaoDe(ad);
   const pm = paraMontar(p);
   pm.questoes = pm.questoes.map((q) => ({ ...q, imagens: q.imagens.map(bytesDaImagem) }));
   const m = montar(pm, s.aj);
   const cab = cabecalho(p);
   const bytes = gerarDocx(m, { ...cab, logo: E.logo ? bytesDaImagem(E.logo) : null });
-  entregar(nomeArq(p, s) + ".docx", new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+  entregar(nomeArq(p, ad) + ".docx", new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
 }
 
-function imprimir(p) {
-  const s = sessaoDe(p);
+function imprimir(p, ad) {
+  const s = sessaoDe(ad);
   const m = montar(paraMontar(p), s.aj);
   document.getElementById("impressao").innerHTML = papelHtml(m, cabecalho(p));
   const t = document.title;
-  document.title = nomeArq(p, s);                  // vira o nome do PDF
+  document.title = nomeArq(p, ad);                  // vira o nome do PDF
   document.body.classList.add("imprimindo");               // só a folha da prova sai na impressão
   addEventListener("afterprint", () => { document.title = t; document.body.classList.remove("imprimindo"); }, { once: true });
   setTimeout(() => print(), 50);
@@ -245,14 +274,15 @@ function guardarPronto(chave, dados, botao) {
   avisar("Pronto! Toque de novo para enviar.");
 }
 
-async function montarLinkAluno(p, treino) {
-  const s = sessaoDe(p);
+async function montarLinkAluno(p, ad, treino) {
+  const s = sessaoDe(ad);
   const montada = treino ? montar(PROVA_TREINO, { ...s.aj, questoes: null, soObjetivas: false }) : montar(paraMontar(p), s.aj);
   const m = semGabarito(montada);
   const al = E.alunos.find((a) => a.id === s.alunoId);
+  const nomeAl = al?.apelido || ad.nome?.trim() || "";
   const sal = novoId();
   // O gabarito fica AQUI (envio); o link leva só o número do envio.
-  const envio = treino ? null : { id: novoId(), provaId: p.id, nome: p.nome || p.titulo || "Prova", alunoId: al?.id || "", apelido: al?.apelido || "", quando: Date.now(), gab: gabaritoDe(montada) };
+  const envio = treino ? null : { id: novoId(), provaId: p.id, adId: ad.id, nome: p.nome || p.titulo || "Prova", alunoId: al?.id || "", apelido: nomeAl, quando: Date.now(), gab: gabaritoDe(montada) };
   const ate = treino ? 0 : fimDaValidade(p.validade ?? "7");
   const base = { v: 1, sal, h: await hashSenha(E.senha, sal), ler: true, apelido: al?.apelido || "",
     ...(envio ? { e: envio.id } : {}), ...(treino ? { treino: true } : {}), ...(ate ? { ate } : {}) };
@@ -265,18 +295,18 @@ async function montarLinkAluno(p, treino) {
     if (link.length <= LIMITE_LINK) break;
   }
   if (link.length > LIMITE_LINK) { avisar("As imagens deixam o link grande demais para o WhatsApp. Tire ou troque por imagens menores."); return null; }
-  const titulo = `${treino ? "Treino" : "Prova"}: ${treino ? p.nome || p.titulo || "prova" : m.titulo || p.nome}${al ? " - " + al.apelido : ""}`;
+  const titulo = `${treino ? "Treino" : "Prova"}: ${treino ? p.nome || p.titulo || "prova" : m.titulo || p.nome}${nomeAl ? " - " + nomeAl : ""}`;
   return { link, envio, titulo };
 }
 
-async function enviarLink(p, botao, treino = false) {
+async function enviarLink(p, ad, botao, treino = false) {
   if (!E.senha) { avisar("Cadastre a senha da professora em Ajustes antes: é ela que destrava a prova no tablet do aluno."); return; }
-  const s = sessaoDe(p);
-  const chave = `link|${p.id}|${treino}|${s.alunoId}|${JSON.stringify(s.aj)}|${p.questoes.length}`;
+  const s = sessaoDe(ad);
+  const chave = `link|${p.id}|${ad.id}|${treino}|${s.alunoId}|${JSON.stringify(s.aj)}|${p.questoes.length}`;
   let d = pegarPronto(chave);
   if (!d) {
     botao.disabled = true;
-    try { d = await montarLinkAluno(p, treino); }
+    try { d = await montarLinkAluno(p, ad, treino); }
     catch (e) { console.error(e); avisar("Não consegui montar o link neste navegador."); }
     finally { botao.disabled = false; }
     if (!d) return;
@@ -491,14 +521,17 @@ document.addEventListener("click", async (e) => {
   const qEl = b.closest("[data-q]");
   const q = qEl && p?.questoes.find((x) => x.id === qEl.dataset.q);
   const acao = b.dataset.acao;
+  // Adaptação: a da tela Adaptar, ou a do item da lista (data-prova + data-ad)
+  const pAd = b.dataset.prova ? E.provas.find((x) => x.id === b.dataset.prova) : p;
+  const ad = pAd && adaptadasDe(pAd).find((a) => a.id === (b.dataset.ad || rota().sub));
 
   if (b.dataset.atalho) {                                     // chips dos atalhos
-    const s = sessaoDe(p);
+    const s = sessaoDe(ad);
     const k = b.dataset.atalho;
     s.atalhos = s.atalhos.includes(k) ? s.atalhos.filter((x) => x !== k) : [...s.atalhos, k];
     s.aj = { ...juntarAtalhos(s.atalhos), questoes: s.aj.questoes };
     s.alunoId = "";
-    p.aj = s.aj; p.alunoId = ""; guardar();
+    guardarAd(ad, s);
     return redesenhar();
   }
 
@@ -557,10 +590,25 @@ document.addEventListener("click", async (e) => {
     }
     case "img-apagar":
       q.imagens.splice(Number(b.dataset.i), 1); guardar(); return redesenhar();
-    case "baixar-word": return baixarWord(p);
-    case "imprimir": return imprimir(p);
-    case "enviar-link": return enviarLink(p, b);
-    case "enviar-treino": return enviarLink(p, b, true);
+    case "baixar-word": return ad && baixarWord(pAd, ad);
+    case "imprimir": return ad && imprimir(pAd, ad);
+    case "enviar-link": return ad && enviarLink(pAd, ad, b);
+    case "enviar-treino": return ad && enviarLink(pAd, ad, b, true);
+    case "adapt-nova": {                                        // mais uma adaptação da mesma prova
+      if (!pAd) return;
+      const base = b.dataset.copiar && ad;
+      const nova = novaAdaptacao(pAd, base);
+      if (base) avisar("Cópia criada. Escolha o aluno e mude o que precisar.");
+      location.hash = `#prova-adaptar/${pAd.id}/${nova.id}`;
+      return;
+    }
+    case "adapt-apagar": {
+      if (!ad) return;
+      const r = rotuloAd(ad);
+      if (!(await confirmar(`Apagar a adaptação${r ? ` de ${r}` : ""}? A prova original continua.`, "Apagar"))) return;
+      pAd.adaptadas = pAd.adaptadas.filter((a) => a !== ad); delete sessao[ad.id]; guardar(true);
+      return rota().tela === "adaptar" ? navegar("#provas") : desenhar();
+    }
     case "pedir-aprovacao": case "pedir-aprovacao-email": return pedirAprovacao(E.provas.find((x) => x.id === b.dataset.id) || p, b, acao === "pedir-aprovacao-email");
     case "aprovar": case "pedir-alteracao": case "reenviar-resposta": {
       const ped = E.aprovacoes.find((x) => x.id === rota().id);
@@ -619,16 +667,16 @@ document.addEventListener("click", async (e) => {
       const doTurma = da && ctx.turma()?.alunos.find((a) => a.id === da);
       const ap = doTurma ? doTurma.nome.trim().split(/\s+/)[0] : document.getElementById("apelidoNovo").value.trim();
       if (!ap) { avisar("Escolha o aluno da turma ou escreva um apelido."); return; }
-      const s = sessaoDe(p);
+      const s = sessaoDe(ad);
       const { questoes, ...aj } = s.aj;
       const velho = doTurma && E.alunos.find((a) => a.classeId === doTurma.id);
-      if (velho) { velho.aj = aj; s.alunoId = velho.id; p.alunoId = velho.id; guardar(true); avisar(`Adaptações de ${doTurma.nome} atualizadas.`); return redesenhar(); }
+      if (velho) { velho.aj = aj; s.alunoId = velho.id; guardarAd(ad, s); guardar(true); avisar(`Adaptações de ${doTurma.nome} atualizadas.`); return redesenhar(); }
       const novo = { id: novoId(), apelido: ap, aj, ...(doTurma ? { classeId: doTurma.id } : {}) };
-      E.alunos.push(novo); s.alunoId = novo.id; p.alunoId = novo.id; guardar(true);
+      E.alunos.push(novo); s.alunoId = novo.id; guardarAd(ad, s); guardar(true);
       avisar(`Perfil de ${ap} salvo.`); return redesenhar();
     }
     case "perfil-atualizar": {
-      const s = sessaoDe(p);
+      const s = sessaoDe(ad);
       const al = E.alunos.find((a) => a.id === s.alunoId);
       const { questoes, ...aj } = s.aj;
       if (al) { al.aj = aj; guardar(true); avisar(`Perfil de ${al.apelido} atualizado.`); }
@@ -659,6 +707,7 @@ document.addEventListener("input", (e) => {
   if (t.dataset.e) { E[t.dataset.e] = t.value; guardar(); return; }
   if (t.dataset.apelido) { const al = E.alunos.find((a) => a.id === t.dataset.apelido); if (al) { al.apelido = t.value; guardar(); } return; }
   if (!p) return;
+  if (t.id === "adNome") { const ad = adAtual(p); if (ad) { ad.nome = t.value.slice(0, 40); delete ad.nova; guardar(); } return; }
   if (t.dataset.p) {
     if (t.dataset.p === "instrucoes") p.instrucoes = t.value.split("\n").map((x) => x.trim()).filter(Boolean);
     else if (t.dataset.p.startsWith("meta.")) (p.meta ||= {})[t.dataset.p.slice(5)] = t.value;
@@ -718,8 +767,9 @@ document.addEventListener("change", async (e) => {
     guardar(); return redesenhar();
   }
   // tela Adaptar
-  const s = rota().tela === "adaptar" ? sessaoDe(p) : null;
-  if (!s) return;
+  const ad = rota().tela === "adaptar" ? adAtual(p) : null;
+  if (!ad) return;
+  const s = sessaoDe(ad);
   if (t.id === "validadeSel") { p.validade = t.value; guardar(); return; }
   if (t.id === "perfilSel") {
     const al = E.alunos.find((a) => a.id === t.value);
@@ -737,7 +787,7 @@ document.addEventListener("change", async (e) => {
     t.checked ? o.add(t.dataset.orient) : o.delete(t.dataset.orient);
     s.aj.orientacoes = [...o];
   } else return;
-  p.aj = s.aj; p.alunoId = s.alunoId; guardar();
+  guardarAd(ad, s);
   redesenhar();
 });
 

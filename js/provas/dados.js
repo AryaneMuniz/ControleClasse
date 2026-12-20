@@ -13,6 +13,8 @@ const BANCO = "adaptadorProvas", LOJA = "estado", CHAVE = "E";
 // envios: [{ id, provaId, nome, alunoId, apelido, quando, gab }]  (gabarito de cada link enviado)
 // resultados: [{ id, envioId, recebido, r }]                       (respostas que voltaram)
 // aprovacoes: [{ id, pid, ver, prof, prova, recebido, status, comentario }]  (pedidos que a DIREÇÃO recebeu)
+// prova.adaptadas: [{ id, nome, alunoId, aj }]  (cada adaptação é um item ligado à prova: as questões
+//   vêm sempre da prova, então corrigir a prova corrige todas; a aprovação da prova vale para todas)
 // prova.aprovacao: { status, pedidoId, versao, assinatura, comentario, historico }  (lado da professora)
 export const vazio = () => ({ versao: 1, escola: "", professora: "", provas: [], alunos: [], envios: [], resultados: [], aprovacoes: [] });
 
@@ -48,9 +50,17 @@ export async function salvar(E) {
   } catch { return false; }
 }
 
+// Antes cada prova guardava UMA adaptação (p.aj, p.alunoId): vira a primeira da lista.
+export function comAdaptadas(p) {
+  if (Array.isArray(p.adaptadas)) return p;
+  const { aj, alunoId, ...resto } = p;
+  const tem = alunoId || (aj && Object.keys(aj).length);
+  return { ...resto, adaptadas: tem ? [{ id: "a" + String(p.id || "1").replace(/[^A-Za-z0-9]/g, "").slice(0, 30), nome: "", alunoId: alunoId || "", aj: aj || {} }] : [] };
+}
+
 export function normalizar(e) {
   if (!e || typeof e !== "object" || !Array.isArray(e.provas)) throw new Error("Esse arquivo não é uma cópia do Adaptador de Provas.");
-  return { ...vazio(), ...e, alunos: Array.isArray(e.alunos) ? e.alunos : [], envios: Array.isArray(e.envios) ? e.envios : [], resultados: Array.isArray(e.resultados) ? e.resultados : [], aprovacoes: Array.isArray(e.aprovacoes) ? e.aprovacoes : [] };
+  return { ...vazio(), ...e, provas: e.provas.map(comAdaptadas), alunos: Array.isArray(e.alunos) ? e.alunos : [], envios: Array.isArray(e.envios) ? e.envios : [], resultados: Array.isArray(e.resultados) ? e.resultados : [], aprovacoes: Array.isArray(e.aprovacoes) ? e.aprovacoes : [] };
 }
 
 export const hojeISO = () => {
