@@ -22,6 +22,9 @@ const imagem = (i) => (typeof i?.src === "string" && i.src.length < 400000 && /^
 // Aprovação pela direção: GUARDADA (desligada) por pedido da professora. O código, os dados e os
 // links que já existem continuam funcionando; só sai da tela. Para voltar, troque para true.
 export const COM_DIRECAO = false;
+// Link da prova com som para o tablet do aluno: GUARDADO (desligado) também. Mesma ideia: some da
+// tela (opção "Prova com som", botões de link, aba Respostas, senha); para voltar, troque para true.
+export const COM_LINK = false;
 
 export function limparAj(aj) {
   const r = {};

@@ -8,7 +8,7 @@ import { lerDocx } from "./docx-ler.js";
 import { separarQuestoes, novoId } from "./questoes.js";
 import { PADRAO, juntarAtalhos, montar, PROVA_TREINO } from "./adaptacoes.js";
 import { gabaritoDe, limparResposta, codigoDaResposta } from "./correcao.js";
-import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink, alvoAprov, COM_DIRECAO } from "./aprovacao.js";
+import { provaParaPedido, assinatura, limparPedido, limparDevolutiva, aplicarDevolutiva, emailValido, codigoDoLink, alvoAprov, COM_DIRECAO, COM_LINK } from "./aprovacao.js";
 import { gerarDocx } from "./docx-escrever.js";
 import { papelHtml, esc } from "./papel.js";
 import { icone } from "./icones.js";
@@ -122,7 +122,7 @@ const cabecalho = (p) => ({ escola: E.escola, professora: E.professora || ctx.pr
 
 // Abas de dentro da área Provas.
 function subnav(tela) {
-  const abas = [["provas", "Provas"], ["provas-respostas", "Respostas"], ["provas-alunos", "Adaptações"],
+  const abas = [["provas", "Provas"], ...(COM_LINK || E.resultados.length ? [["provas-respostas", "Respostas"]] : []), ["provas-alunos", "Adaptações"],
     ...(COM_DIRECAO && E.aprovacoes.length ? [["provas-aprovacoes", "Aprovações"]] : [])];   // os ajustes das provas abrem pelos Ajustes gerais
   const atual = { inicio: "provas", editar: "provas", adaptar: "provas", respostas: "provas-respostas", resultado: "provas-respostas",
     alunos: "provas-alunos", aprovacoes: "provas-aprovacoes", pedido: "provas-aprovacoes", ajustes: "provas-ajustes" }[tela];
@@ -323,7 +323,7 @@ async function montarLinkAluno(p, ad, treino) {
 }
 
 async function enviarLink(p, ad, botao, treino = false) {
-  if (!sessaoDe(ad).aj.som) { avisar("Só a prova com som vai por link. Marque \"Prova com som\" nas adaptações."); return; }
+  if (!COM_LINK || !sessaoDe(ad).aj.som) { avisar("Só a prova com som vai por link. Marque \"Prova com som\" nas adaptações."); return; }
   if (!E.senha) {
     avisar("Antes, crie a senha da professora (4 a 6 números): é ela que destrava a prova no tablet do aluno.");
     navegar("#provas-ajustes"); setTimeout(() => document.querySelector('[data-e="senha"]')?.focus(), 300); return;

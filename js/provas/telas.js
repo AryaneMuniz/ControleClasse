@@ -4,7 +4,7 @@ import { icone } from "./icones.js";
 import { ATALHOS, ORIENTACOES, PADRAO } from "./adaptacoes.js";
 import { esc } from "./papel.js";
 import { corrigir, numBR, letraDe } from "./correcao.js";
-import { situacao, alvoAprov, COM_DIRECAO } from "./aprovacao.js";
+import { situacao, alvoAprov, COM_DIRECAO, COM_LINK } from "./aprovacao.js";
 
 export { esc };
 
@@ -35,10 +35,10 @@ export const GRUPOS = [
     { k: "linhasExtra", rot: "Linhas a mais para escrever", ops: [[0, "Nenhuma"], [1, "+1"], [2, "+2"], [3, "+3"], [4, "+4"]] },
     { k: "imagensMaiores", rot: "Imagens maiores" },
   ] },
-  { titulo: "Prova com som (no tablet)", campos: [
+  ...(!COM_LINK ? [] : [{ titulo: "Prova com som (no tablet)", campos: [
     { k: "som", rot: "Prova com som: o aluno faz no tablet e ouve as questões (vai por link)" },
     { k: "vozVel", soComSom: true, rot: "Velocidade da voz", ops: [[0.7, "Devagar"], [0.9, "Normal"], [1.05, "Um pouco mais rápida"]] },
-  ] },
+  ] }]),
 ];
 
 const TIPOS = { multipla: "Múltipla escolha", vf: "Verdadeiro ou falso", aberta: "Resposta escrita", itens: "Itens a), b) com resposta" };
@@ -86,7 +86,7 @@ function listaAdaptadas(E, p, turma) {
       <div class="adaptada-bts">
         <button class="botao claro" data-acao="baixar-word" ${d}>${icone("word")} Word</button>
         <button class="botao claro" data-acao="imprimir" ${d}>${icone("imprimir")} PDF</button>
-        ${ad.aj?.som ? `<button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>` : ""}
+        ${COM_LINK && ad.aj?.som ? `<button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>` : ""}
         <a class="botao claro" href="#prova-adaptar/${p.id}/${ad.id}">${icone("adaptar")} Ajustar</a>
         ${botoesAprovacao(E, alvo)}
       </div>
@@ -99,7 +99,7 @@ export function telaInicio(E, turma) {
   const provas = [...E.provas].sort((a, b) => (b.criada || "").localeCompare(a.criada || ""));
   return `
   <section class="boas-vindas">
-    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word ou PDF, e a prova com som vai por link para o tablet do aluno.</p>
+    <p class="dica">Abra a prova em Word e escolha as adaptações de cada aluno. Sai em Word ou PDF${COM_LINK ? ", e a prova com som vai por link para o tablet do aluno" : ""}.</p>
     <div class="acoes-inicio">
       <label class="botao grande" for="arquivoWord">${icone("word")} Abrir prova do Word</label>
       <button class="botao claro" data-acao="prova-branco">${icone("mais")} Começar em branco</button>
@@ -316,14 +316,14 @@ export function telaAdaptar(E, p, ad, s, m, turma, alvo, abrirColar = false) {
       <div class="saidas">
         <button class="botao" data-acao="baixar-word">${icone("word")} Baixar Word</button>
         <button class="botao" data-acao="imprimir">${icone("imprimir")} Imprimir ou PDF</button>
-        ${aj.som ? `<button class="botao" data-acao="enviar-link">${icone("copia")} Enviar link</button>` : ""}
+        ${COM_LINK && aj.som ? `<button class="botao" data-acao="enviar-link">${icone("copia")} Enviar link</button>` : ""}
       </div>
       <div class="linha-bts">
         <button class="botao claro" data-acao="adapt-nova">${icone("mais")} Adaptar para outro aluno</button>
         <button class="botao claro" data-acao="adapt-nova" data-copiar="1">${icone("copia")} Copiar esta e mudar</button>
         <button class="botao claro perigo-texto" data-acao="adapt-apagar">${icone("lixo")} Apagar esta adaptação</button>
       </div>
-      ${aj.som ? `<div class="link-opcoes">
+      ${!COM_LINK ? "" : aj.som ? `<div class="link-opcoes">
         <label class="op-sel"><span>O link abre</span><select id="validadeSel">${[["hoje", "Só hoje"], ["7", "Por 7 dias"], ["30", "Por 30 dias"], ["0", "Sem prazo"]].map(([v, t]) => `<option value="${v}"${(p.validade ?? "7") === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <button class="botao claro" data-acao="enviar-treino">${icone("tablet")} Link de treino</button>
       </div>
@@ -392,7 +392,7 @@ export function telaAjustes(E, permanente) {
     <label class="campo largo">E-mail da direção <input type="email" autocomplete="off" value="${esc(E.emailDirecao || "")}" data-e="emailDirecao" placeholder="direcao@escola.com.br"></label>
     <label class="campo largo">Seu e-mail <span class="dica">(opcional: para a resposta da direção voltar por e-mail)</span><input type="email" autocomplete="email" value="${esc(E.emailProf || "")}" data-e="emailProf"></label>
   </section>` : ""}
-  <section class="cartao">
+  ${COM_LINK ? `<section class="cartao">
     <h3>Link da prova para o aluno</h3>
     <p class="dica">Em "Adaptar" &gt; "Enviar link", a prova vai pelo WhatsApp e abre no tablet do aluno. Depois que ele toca em "Começar", a prova fica presa na tela: sem botão de sair e o "voltar" não funciona. Para sair, segure o canto de cima, à esquerda, por 3 segundos e digite esta senha.</p>
     <label class="campo">Senha da professora <span class="dica">(4 a 6 números; obrigatória para enviar link)</span>
@@ -409,24 +409,24 @@ export function telaAjustes(E, permanente) {
         <li>Abra o link da prova, toque no botão de apps recentes, toque no ícone do navegador e em "Fixar este app".</li>
         <li>Para sair: segure "Voltar" e "Recentes" juntos.</li></ol>
     </details>
-  </section>
+  </section>` : ""}
   <section class="cartao">
     <h3>Privacidade</h3>
     <details class="passo"><summary>Como o app trata os dados (para mostrar à escola)</summary>
       <ul class="privacidade">
         <li>Provas, perfis e respostas ficam só neste aparelho, no navegador. Não existe servidor, conta nem cadastro.</li>
         <li>O perfil do aluno guarda só um apelido e as adaptações. Nenhum diagnóstico (CID) é salvo: o atalho só marca opções.</li>
-        <li>O link da prova leva a prova dentro dele, na parte depois do "#", que o navegador não manda para o site. Não leva o gabarito, o nome da escola nem o da professora. Leva o apelido do aluno (se tiver perfil) e a senha embaralhada (não dá para ler).</li>
-        <li>As respostas voltam pelo WhatsApp, numa mensagem do próprio aluno, e só são corrigidas no aparelho da professora.</li>
+        ${COM_LINK ? `<li>O link da prova leva a prova dentro dele, na parte depois do "#", que o navegador não manda para o site. Não leva o gabarito, o nome da escola nem o da professora. Leva o apelido do aluno (se tiver perfil) e a senha embaralhada (não dá para ler).</li>
+        <li>As respostas voltam pelo WhatsApp, numa mensagem do próprio aluno, e só são corrigidas no aparelho da professora.</li>` : ""}
         <li>O app não usa anúncios, contadores de visita nem fontes ou programas de outros sites.</li>
-        <li>No aparelho do aluno, o progresso fica guardado só até a professora encerrar a prova.</li>
+        ${COM_LINK ? `<li>No aparelho do aluno, o progresso fica guardado só até a professora encerrar a prova.</li>` : ""}
         <li>Para apagar tudo deste aparelho: "Apagar tudo", aqui embaixo.</li>
       </ul>
     </details>
   </section>
   <section class="cartao">
     <h3>Cópia de segurança</h3>
-    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas, as adaptações e as respostas junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
+    <p class="dica">A cópia de segurança do app (Ajustes, na engrenagem do topo) já leva as provas e as adaptações junto com a Chamada. ${permanente ? "" : "O navegador ainda pode limpar os dados se faltar espaço: salve a cópia de vez em quando."}</p>
     <a class="botao claro" href="#ajustes">${icone("ajustes")} Ir para a cópia de segurança</a>
   </section>
   <section class="cartao">

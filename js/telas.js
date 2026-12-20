@@ -476,7 +476,7 @@ export function telaAjustes(E, abertos = new Set()) {
 
   <section class="folha">
     <h2>Provas (escola, logo e senha)</h2>
-    <p class="dica">Nome e logo do colégio, senha do link do aluno e privacidade.</p>
+    <p class="dica">Nome e logo do colégio e privacidade.</p>
     <a class="botao claro" href="#provas-ajustes">${icone("ajustes")} Abrir os ajustes das provas</a>
   </section>
 
