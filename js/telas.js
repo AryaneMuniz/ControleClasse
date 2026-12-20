@@ -87,7 +87,9 @@ function calendario(E, t, dia, hoje, mes) {
     </div>`;
 }
 
-export function telaChamada(E, t, dia, hoje, cal = null) {
+export const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
   const anteriores = diasComChamada(E, t.id).filter((d) => d !== dia).slice(0, 5);
@@ -111,7 +113,7 @@ export function telaChamada(E, t, dia, hoje, cal = null) {
     const re = regs[a.id] || {};
     const fora = !r.p;
     return `
-    <div class="linha${fora ? " ausente" : ""}${r.o || (re.p && !re.f) ? " marcada" : ""}" data-id="${a.id}">
+    <div class="linha${fora ? " ausente" : ""}${busca && !semAcento(a.nome).includes(semAcento(busca)) ? " escondida" : ""}${r.o || (re.p && !re.f) ? " marcada" : ""}" data-id="${a.id}">
       <span class="num">${i + 1}</span>
       <span class="nome">${esc(a.nome)}</span>
       <label class="ck" for="p-${a.id}"><input type="checkbox" id="p-${a.id}" data-campo="p"${r.p ? " checked" : ""}><span>Presente</span></label>
@@ -134,6 +136,11 @@ export function telaChamada(E, t, dia, hoje, cal = null) {
     <div class="atalhos">
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
     </div>
+    ${lista.length >= 6 ? `<div class="busca">
+      <label for="busca" class="oculto">Procurar aluno</label>
+      <input id="busca" type="search" placeholder="Procurar aluno pelo nome" autocomplete="off" value="${esc(busca)}">
+      <p class="dica sem-resultado"${lista.some((a) => !busca || semAcento(a.nome).includes(semAcento(busca))) ? " hidden" : ""}>Nenhum aluno com esse nome.</p>
+    </div>` : ""}
     <div id="lista" class="lista">${linhas}</div>
   </section>
   <div class="rodape"><button class="botao grande" data-acao="fechar">Fechar chamada e montar mensagens</button></div>`;

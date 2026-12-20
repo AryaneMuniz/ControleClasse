@@ -328,3 +328,8 @@ td a { color: var(--azul); font-weight: 700; }
 .cal-grade button.feito { background: var(--azul); color: var(--folha); }
 .cal-grade button.hoje { border-color: var(--apagado); }
 .cal-grade button.atual { border-color: var(--margem); }
+
+/* ---------- Busca na Chamada ---------- */
+.busca { margin: 12px 0 4px; }
+.busca input { width: 100%; }
+.linha.escondida { display: none; }

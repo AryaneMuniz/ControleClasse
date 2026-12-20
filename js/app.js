@@ -2,7 +2,7 @@
 // #mensagens, #turma) e reage aos toques. As telas são desenhadas pelo telas.js.
 
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
-import { telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
+import { semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
@@ -14,6 +14,7 @@ const app = document.getElementById("app");
 const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
 let perRef = hojeISO();                 // dia de referência do período das estatísticas
 let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" escolhidas
+let busca = "";  // filtro de nome na Chamada
 let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
@@ -47,7 +48,7 @@ function desenhar() {
     tela === "config" ? telaConfig(E) :
     tela === "inicio" ? telaInicio(E, t, hoje, per(), rel) :
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
-    tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes) :
+    tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje) :
     tela === "ajustes" ? telaAjustes(E) :
     telaTurma(E, t);
@@ -317,6 +318,18 @@ app.addEventListener("change", (e) => {
 app.addEventListener("input", (e) => {
   const el = e.target;
   const c = () => chamadaDe(E, turma().id, dia);
+  if (el.id === "busca") {
+    busca = el.value;
+    let algum = false;
+    for (const l of document.querySelectorAll("#lista .linha")) {
+      const nome = l.querySelector(".nome").textContent;
+      const ok = !busca || semAcento(nome).includes(semAcento(busca));
+      l.classList.toggle("escondida", !ok);
+      algum ||= ok;
+    }
+    document.querySelector(".sem-resultado").hidden = algum;
+    return;
+  }
   if (el.dataset.campo === "n") reg(el.closest(".linha").dataset.id).n = el.value;
   else if (el.dataset.msg) { (c().m[el.dataset.msg] ??= {}).t = el.value; crescer(el); }
   else if (el.id === "geral") { c().g = el.value; crescer(el); }
@@ -372,7 +385,7 @@ document.getElementById("arquivoBackup").addEventListener("change", async (e) =>
   }
 });
 
-addEventListener("hashchange", desenhar);
+addEventListener("hashchange", () => { busca = ""; desenhar(); }); // saiu da tela: limpa a busca
 
 // Voltou para o app no dia seguinte (ele ficou aberto)? Pula para o novo "hoje".
 let hojeVisto = hojeISO();
