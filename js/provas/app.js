@@ -323,7 +323,10 @@ async function montarLinkAluno(p, ad, treino) {
 }
 
 async function enviarLink(p, ad, botao, treino = false) {
-  if (!E.senha) { avisar("Cadastre a senha da professora em Ajustes antes: é ela que destrava a prova no tablet do aluno."); return; }
+  if (!E.senha) {
+    avisar("Antes, crie a senha da professora (4 a 6 números): é ela que destrava a prova no tablet do aluno.");
+    navegar("#provas-ajustes"); setTimeout(() => document.querySelector('[data-e="senha"]')?.focus(), 300); return;
+  }
   const s = sessaoDe(ad);
   const chave = `link|${p.id}|${ad.id}|${treino}|${s.alunoId}|${JSON.stringify(s.aj)}|${p.questoes.length}`;
   let d = pegarPronto(chave);
@@ -408,7 +411,8 @@ async function montarPedido(p) {
 
 async function pedirAprovacao(p, botao, porEmail = false) {
   if (porEmail && !emailValido(E.emailDirecao)) { avisar("Cadastre o e-mail da direção em Ajustes."); return; }
-  if (!E.professora.trim()) { avisar("Escreva seu nome em Ajustes (Professora): é por ele que a direção organiza os pedidos."); return; }
+  if (!E.professora.trim() && ctx.professora()) E.professora = ctx.professora();   // o nome que ela já pôs na Chamada
+  if (!E.professora.trim()) { avisar("Escreva seu nome nos ajustes das provas: é por ele que a direção organiza os pedidos."); return navegar("#provas-ajustes"); }
   if (!p.questoes.length) { avisar("A prova ainda não tem questões."); return; }
   const chave = `aprov|${p.id}|${porEmail}|${assinatura(p)}|${p.aprovacao?.versao || 0}|${E.professora}|${E.emailProf || ""}`;
   let d = pegarPronto(chave);

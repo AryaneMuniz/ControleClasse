@@ -198,6 +198,14 @@ const acoes = {
   abrirChamada(b) { dia = b.dataset.dia; calMes = null; location.hash = "#chamada"; scrollTo(0, 0); },
   abrirMensagens(b) { dia = b.dataset.dia; location.hash = "#mensagens"; scrollTo(0, 0); },
   histMais() { histMeses += 3; desenhar(); },
+  async excluirChamada(b) {
+    const d = b.dataset.dia;
+    const [, m, dd] = d.split("-");
+    if (!(await confirmar(`Excluir a chamada de ${dd}/${m}? Somem a presença, as observações e as mensagens desse dia. Não dá para desfazer.`, "Excluir"))) return;
+    delete E.chamadas[turma().id]?.[d];
+    abertosHist.delete(d);
+    guardar(); desenhar(); avisar("Chamada excluída.");
+  },
   // Diário (estrutura do diário de classe), para imprimir ou salvar em PDF.
   baixarDiarioDia(b) {
     const r = diarioDia({ E, turmaId: turma().id, dia: b.dataset.dia, escola: Provas.dadosParaCopia()?.escola || "", ajusta: (x) => efetivos(E, x), hoje: hojeISO() });

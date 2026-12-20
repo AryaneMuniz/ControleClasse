@@ -232,7 +232,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   </div>
   <h1>Revisar a prova</h1>
   <p class="dica">Confira se o app separou as questões direito. Tudo que mudar aqui vale para todas as adaptações.</p>
-  ${painelAprovacao(E, p, colar)}
+  ${p.aprovacao ? painelAprovacao(E, p, colar) : ""}
   <section class="cartao dados-prova">
     <label class="campo largo">Nome para você achar depois <input type="text" value="${esc(p.nome)}" data-p="nome"></label>
     <label class="campo largo">Título que sai na prova <input type="text" value="${esc(p.titulo)}" data-p="titulo"></label>
@@ -245,6 +245,7 @@ export function telaEditar(E, p, trazer = false, colar = false) {
   ${trazer ? trazerHtml(E, p) : `<button class="botao claro" data-acao="trazer-abrir">${icone("copia")} Trazer questões de outra prova</button>`}
   <div class="entre"><button class="botao mini claro" data-acao="q-mais" data-depois="">${icone("mais")} Questão no começo</button></div>
   ${p.questoes.map((q, i) => questaoEditor(q, i, p.questoes.length)).join("")}
+  ${p.aprovacao ? "" : painelAprovacao(E, p, colar)}
   <div class="rodape-tela"><a class="botao grande" href="#prova-adaptar/${p.id}">${icone("adaptar")} ${p.adaptadas?.length ? "Nova adaptação" : "Adaptar esta prova"}</a></div>
   <div class="rodape-tela"><button class="botao claro perigo-texto" data-acao="prova-apagar" data-id="${p.id}">${icone("lixo")} Apagar esta prova</button></div>`;
 }

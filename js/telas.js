@@ -23,7 +23,8 @@ export function efetivos(E, regs) {
 const diasDesde = (de, ate) => { const [a, b] = [de, ate].map((x) => { const [y, m, d] = x.split("-").map(Number); return Date.UTC(y, m - 1, d); }); return Math.round((b - a) / 864e5); };
 
 function avisoCopia(E, hoje) {
-  const temAlgo = E.turmas.some((t) => t.alunos.length);
+  // só depois da primeira chamada (no primeiro minuto não tem o que perder)
+  const temAlgo = E.turmas.some((t) => Object.values(E.chamadas[t.id] || {}).some((c) => teveChamada(c)));
   const n = Number(E.aj.lembrarBackup);
   if (!temAlgo || !n || (E.aj.ultimoBackup && diasDesde(E.aj.ultimoBackup, hoje) < n)) return "";
   return `<section class="folha aviso-copia"><p><b>Faça uma cópia de segurança.</b> ${E.aj.ultimoBackup ? `A última foi em ${dataBR(E.aj.ultimoBackup)}.` : "Você ainda não fez nenhuma."} Os dados ficam só neste aparelho.</p>
@@ -45,7 +46,7 @@ export function telaConfig(E) {
     <label for="cfgAlunos">Alunos, um por linha</label>
     <textarea id="cfgAlunos" rows="8" placeholder="Ana Clara Souza&#10;Bernardo Lima&#10;Davi Oliveira"></textarea>
     <p class="dica">Dá para colar a lista inteira de uma vez (da planilha ou do diário).</p>
-    <button class="botao grande" data-acao="comecar">Pronto, ir para a chamada</button>
+    <button class="botao grande" data-acao="comecar">Pronto, começar</button>
     <p class="dica centro">Já usou em outro aparelho?
       <label class="link" for="arquivoBackup">Restaurar cópia de segurança</label></p>
   </section>`;
@@ -100,10 +101,9 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
       <label for="data" class="oculto">Dia da chamada</label>
       <input type="date" id="data" value="${dia}" max="${hoje}">
       <span class="semana">${diaSemana(dia)}</span>
-      ${dia !== hoje ? `<button class="chip" data-acao="irDia" data-dia="${hoje}">Voltar para hoje</button>` : ""}
     </div>
     ${anteriores.length ? `<div class="anteriores"><span>Chamadas anteriores:</span>${anteriores.map((d) => `<button class="chip" data-acao="irDia" data-dia="${d}">${dataBR(d).slice(0, 5)}</button>`).join("")}</div>` : ""}
-    <div class="linha-chips"><button class="chip bt-cal" data-acao="calAbrir" aria-expanded="${cal ? "true" : "false"}">${icone("calendario")} ${cal ? "Fechar calendário" : "Calendário"}</button>
+    <div class="linha-chips">${dia !== hoje ? `<button class="chip" data-acao="irDia" data-dia="${hoje}">Voltar para hoje</button>` : ""}<button class="chip bt-cal" data-acao="calAbrir" aria-expanded="${cal ? "true" : "false"}">${icone("calendario")} ${cal ? "Fechar calendário" : "Calendário"}</button>
     <a class="chip" href="#historico">${icone("historico")} Histórico</a></div>
     ${cal ? calendario(E, t, dia, hoje, cal) : ""}`;
 
@@ -138,7 +138,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
   }).join("");
 
   return `
-  ${avisoCopia(E, hoje)}
+  
   <section class="folha">
     ${topo}
     <div class="placar">
@@ -148,7 +148,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
     </div>
     <div class="atalhos">
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
-      ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">${ehHoje ? "Hoje não teve chamada" : "Não teve chamada neste dia"}</button>`}
+      ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">Não teve chamada</button>`}
     </div>
     ${lista.length >= 6 ? `<div class="busca">
       <label for="busca" class="oculto">Procurar aluno</label>
@@ -171,7 +171,8 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
   const nome = (id) => t.alunos.find((a) => a.id === id);
   const umDia = (d) => {
     const c = dias[d];
-    if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Não teve chamada</span></span></li>`;
+    if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Não teve chamada</span></span>
+      <button class="chip" data-acao="excluirChamada" data-dia="${d}" aria-label="Tirar este dia do histórico">${icone("lixo")}</button></li>`;
     const regs = efetivos(E, c.r);
     // quem estava na turma naquele dia: os ativos e quem tem registro (mesmo que tenha saído depois)
     const alunos = t.alunos.filter((a) => a.ativo !== false || c.r[a.id]).sort(porNome);
@@ -191,7 +192,8 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
         <p class="dica">${c.mApagadas ? "Mensagens deste dia apagadas." : envios.length ? `Mensagens: ${mandadas} de ${envios.length} mandadas.` : "Sem mensagens para mandar."}</p>
         <div class="acoes"><button class="botao" data-acao="baixarDiarioDia" data-dia="${d}">${icone("baixar")} Baixar o diário do dia</button>
           <button class="botao claro" data-acao="abrirChamada" data-dia="${d}">${icone("editar")} Abrir esta chamada</button>
-          ${envios.length > mandadas ? `<button class="botao claro" data-acao="abrirMensagens" data-dia="${d}">${icone("copiar")} Ver as mensagens</button>` : ""}</div>
+          ${envios.length > mandadas ? `<button class="botao claro" data-acao="abrirMensagens" data-dia="${d}">${icone("copiar")} Ver as mensagens</button>` : ""}
+          <button class="botao claro perigo-texto" data-acao="excluirChamada" data-dia="${d}">${icone("lixo")} Excluir esta chamada</button></div>
       </div></details></li>`;
   };
   const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -473,7 +475,7 @@ export function telaAjustes(E, abertos = new Set()) {
   </section>
 
   <section class="folha">
-    <h2>Provas</h2>
+    <h2>Provas (escola, logo e senha)</h2>
     <p class="dica">Nome e logo do colégio, e-mail da direção, senha do link do aluno e privacidade.</p>
     <a class="botao claro" href="#provas-ajustes">${icone("ajustes")} Abrir os ajustes das provas</a>
   </section>
