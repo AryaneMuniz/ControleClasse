@@ -250,6 +250,11 @@ export function telaAjustes(E) {
     <textarea id="mf-saudacao" data-modelo="familia.saudacao" rows="2">${esc(a.familia.saudacao)}</textarea>
     <label for="mf-fecho">Fim (quando tem observação)</label>
     <textarea id="mf-fecho" data-modelo="familia.fecho" rows="3">${esc(a.familia.fecho)}</textarea>
+    <details class="por-obs"${Object.values(a.familia.porObs || {}).some((v) => String(v).trim()) ? " open" : ""}><summary>Fim diferente para cada observação</summary>
+      <p class="dica">Deixe vazio para usar o fim de cima.</p>
+      ${E.obs.map((o, i) => `<label for="mfo-${i}">${esc(o)}</label>
+      <textarea id="mfo-${i}" data-fechoobs="${esc(o)}" rows="2" placeholder="Usa o fim padrão">${esc(a.familia.porObs?.[o] || "")}</textarea>`).join("")}
+    </details>
     <label for="mf-fechoFalta">Fim (quando faltou)</label>
     <textarea id="mf-fechoFalta" data-modelo="familia.fechoFalta" rows="3">${esc(a.familia.fechoFalta)}</textarea>
     <label for="aj-nome">No meio da frase, usar</label>

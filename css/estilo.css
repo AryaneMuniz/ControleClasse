@@ -310,3 +310,5 @@ td a { color: var(--azul); font-weight: 700; }
 .aviso-aluno { display: grid; gap: 2px; padding: 10px 12px; margin: 8px 0; border-radius: 10px; border-left: 5px solid var(--margem); background: var(--campo); color: inherit; text-decoration: none; }
 .aviso-aluno.falta { border-left-color: var(--apagado); }
 .aviso-aluno span { color: var(--apagado); font-weight: 600; font-size: 15px; }
+.por-obs { margin: 12px 0 4px; border: 1.5px dashed var(--borda); border-radius: 10px; padding: 8px 12px; }
+.por-obs summary { font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; }

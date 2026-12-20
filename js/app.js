@@ -316,7 +316,10 @@ app.addEventListener("input", (e) => {
   else if (el.dataset.obs) E.obs[Number(el.dataset.obs)] = el.value;
   else if (el.id === "turmaNome") { turma().nome = el.value; atualizarSeletor(); }
   else if (el.id === "professora") { E.professora = el.value; atualizarPrevia(); }
-  else if (el.dataset.modelo && el.tagName !== "SELECT" && el.type !== "checkbox") {
+  else if (el.dataset.fechoobs !== undefined) {
+    (E.aj.familia.porObs ??= {})[el.dataset.fechoobs] = el.value;
+    atualizarPrevia();
+  } else if (el.dataset.modelo && el.tagName !== "SELECT" && el.type !== "checkbox") {
     const [a, k] = el.dataset.modelo.split(".");
     E.aj[a][k] = el.value;
     atualizarPrevia();

@@ -106,3 +106,13 @@ test("textos personalizados nos Ajustes", () => {
   assert.match(g, /^Segue o registro/);
   assert.match(g, /Abraços,\nX$/);
 });
+
+test("fim próprio por observação", async () => {
+  const { mensagemAluno, MODELO_PADRAO } = await import("../js/textos.js");
+  const modelo = { ...MODELO_PADRAO.familia, porObs: { "Caderno incompleto": "Peço que {primeiro} complete o caderno." } };
+  const inc = mensagemAluno({ nome: "Ana Exemplo", data: "2026-03-02", hoje: "2026-03-02", s: { tipo: "obs", obs: "Caderno incompleto", nota: "" }, assinatura: "Prof. X", modelo });
+  assert.match(inc, /Peço que Ana complete o caderno\./);
+  assert.doesNotMatch(inc, /acompanhem em casa/);
+  const nf = mensagemAluno({ nome: "Ana Exemplo", data: "2026-03-02", hoje: "2026-03-02", s: { tipo: "obs", obs: "Não fez a lição de casa", nota: "" }, assinatura: "Prof. X", modelo });
+  assert.match(nf, /acompanhem em casa/);
+});

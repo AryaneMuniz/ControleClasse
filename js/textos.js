@@ -92,13 +92,16 @@ function frase(nome, s, completo) {
 }
 
 // Mensagem para a família de um aluno (rascunho: a professora pode editar).
+// Fim próprio de uma observação (Ajustes › "Fim diferente para cada observação"); vazio = fim padrão.
+const fechoDaObs = (m, s) => (s.tipo === "obs" && !s.outra ? String(m.porObs?.[s.obs] || "").trim() : "");
+
 export function mensagemAluno({ nome, data, hoje, s, assinatura, modelo = MODELO_PADRAO.familia }) {
   const m = { ...MODELO_PADRAO.familia, ...modelo };
   const quando = data === hoje ? `Hoje (${dataBR(data).slice(0, 5)})` : `Na aula do dia ${dataBR(data)}`;
   const partes = [
     preencher(m.saudacao, nome),
     `${quando}, ${frase(nome, s, m.nomeNaFrase === "completo")}.` + (s.nota ? " " + comPonto(s.nota) : ""),
-    preencher(s.tipo === "falta" ? m.fechoFalta : m.fecho, nome),
+    preencher(s.tipo === "falta" ? m.fechoFalta : fechoDaObs(m, s) || m.fecho, nome),
     String(assinatura || "").trim() || "A professora",
   ];
   return partes.filter((x) => x.trim()).join("\n\n"); // texto apagado nos Ajustes = parte some
