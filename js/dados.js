@@ -120,3 +120,11 @@ export function diasComChamada(e, turmaId) {
   const dias = e.chamadas[turmaId] || {};
   return Object.keys(dias).filter((d) => Object.values(dias[d].r || {}).some((r) => r.p)).sort().reverse();
 }
+
+// Lista de alunos digitada ou colada: um por linha, ou separados por vírgula/ponto e vírgula
+// (do jeito que a pessoa escrever). Tira a numeração ("1.", "2-", "3)") e o que for só número.
+export function nomesDaLista(txt) {
+  return String(txt || "").split(/[\r\n,;\t]+/)
+    .map((s) => s.replace(/^\s*\d+\s*[.)º°-]?\s*/, "").replace(/\s+/g, " ").trim())
+    .filter((s) => s && !/^\d+$/.test(s));
+}

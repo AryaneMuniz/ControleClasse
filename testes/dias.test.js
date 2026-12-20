@@ -28,3 +28,9 @@ test("dias anteriores com mensagens pendentes: tira o dia aberto, os apagados e 
   const r = diasComPendentes(e, t, "2026-12-15", "2026-12-20", contar);
   assert.deepEqual(r, [{ dia: "2026-12-18", pendentes: 2 }]);
 });
+
+test("lista de alunos: aceita linha, vírgula, ponto e vírgula e numeração", async () => {
+  const { nomesDaLista } = await import("../js/dados.js");
+  assert.deepEqual(nomesDaLista("1. Ana Exemplo, 2. Bruno Teste; 3) Carla Modelo\n4- Daniel Ficticio\n\n5\tEva Teste\n12"),
+    ["Ana Exemplo", "Bruno Teste", "Carla Modelo", "Daniel Ficticio", "Eva Teste"]);
+});

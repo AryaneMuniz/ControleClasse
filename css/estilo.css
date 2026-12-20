@@ -85,6 +85,8 @@ p { margin: 6px 0 14px; }
 .marca strong { font-size: 24px; font-weight: 800; margin-right: auto; flex: 1; }
 @media (max-width: 480px) { .marca { gap: 8px; } .marca strong { font-size: 19px; line-height: 1; } /* no celular o nome quebra em 2 linhas */ .bt-tema { width: 38px; height: 38px; } #turmaSel { max-width: 34vw; font-size: 15px; padding: 7px 28px 7px 12px; } }
 @media (max-width: 400px) { .marca { gap: 6px; } .marca strong { font-size: 17px; } #turmaSel { max-width: 31vw; padding-left: 10px; } }
+/* tela bem estreita (ou letra grande no iPhone): só o ícone, para o nome não ficar por baixo da turma */
+@media (max-width: 340px) { .marca strong { display: none; } #turmaSel { max-width: none; flex: 1 1 auto; min-width: 0; } }
 .bt-tema { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: none; color: #fff; border: 1px solid rgb(255 255 255 / .35); cursor: pointer; padding: 0; }
 .bt-tema .ic { width: 21px; height: 21px; }
 a.bt-tema { text-decoration: none; }
@@ -261,12 +263,13 @@ dialog::backdrop { background: rgb(10 15 40 / .45); }
 dialog p { font-size: 17px; margin: 0 0 8px; }
 dialog .acoes { justify-content: flex-end; }
 #aviso {
-  position: fixed; left: 50%; bottom: calc(var(--altura-abas) + 84px + env(safe-area-inset-bottom, 0px)); z-index: 10;
-  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
-  background: var(--tinta); color: var(--folha); font-weight: 700; padding: 12px 18px; border-radius: 999px;
+  /* centralizado pela margem (não por left: 50%), senão no celular estreito só cabe em meia tela e vira bolha */
+  position: fixed; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: calc(var(--altura-abas) + 84px + env(safe-area-inset-bottom, 0px)); z-index: 10;
+  transform: translateY(20px); opacity: 0; pointer-events: none;
+  background: var(--tinta); color: var(--folha); font-weight: 700; padding: 12px 18px; border-radius: 18px;
   max-width: calc(100vw - 32px); text-align: center; transition: opacity .2s, transform .2s;
 }
-#aviso.on { opacity: 1; transform: translate(-50%, 0); }
+#aviso.on { opacity: 1; transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) { #aviso { transition: none; } }
 
 /* ---------- Tema escolhido nos Ajustes (auto = segue o aparelho) ---------- */
@@ -280,6 +283,7 @@ dialog .acoes { justify-content: flex-end; }
 .bt-ajustes:hover { background: var(--campo); }
 .bt-ajustes .ic { width: 22px; height: 22px; }
 @media (max-width: 400px) { .abas a { font-size: 11.5px; } }
+@media (max-width: 340px) { .abas a { font-size: 10.5px; letter-spacing: -.01em; } .segmento span { font-size: 14px; padding: 0 2px; } .segmento.tema { grid-template-columns: 1fr; } }
 
 /* ---------- Início ---------- */
 .data-hoje { color: var(--apagado); font-weight: 700; margin: 0 0 4px; text-transform: none; }
@@ -362,6 +366,8 @@ td a { color: var(--azul); font-weight: 700; }
 .reg span { font-weight: 700; display: grid; }
 .reg small { font-weight: 600; color: var(--apagado); }
 @media (max-width: 420px) { .segmento.cinco span { font-size: 13px; } }
+/* tela estreita (ou letra grande): 3 em cima e 2 embaixo, sem palavra vazando */
+@media (max-width: 360px) { .segmento.cinco { grid-template-columns: repeat(6, minmax(0, 1fr)); } .segmento.cinco label { grid-column: span 2; } .segmento.cinco label:nth-child(4) { grid-column: 2 / span 2; } }
 
 /* ---------- Avisos de sequência no Início ---------- */
 .avisos h2 { color: var(--margem); }

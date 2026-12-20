@@ -43,9 +43,9 @@ export function telaConfig(E) {
     <input id="cfgProfessora" autocomplete="off" placeholder="Ex.: Professora Ana" value="${esc(E.professora)}">
     <label for="cfgTurma">Nome da turma</label>
     <input id="cfgTurma" autocomplete="off" placeholder="Ex.: 4º ano A">
-    <label for="cfgAlunos">Alunos, um por linha</label>
+    <label for="cfgAlunos">Nomes dos alunos</label>
     <textarea id="cfgAlunos" rows="8" placeholder="Ana Clara Souza&#10;Bernardo Lima&#10;Davi Oliveira"></textarea>
-    <p class="dica">Dá para colar a lista inteira de uma vez (da planilha ou do diário).</p>
+    <p class="dica" id="cfgContagem" aria-live="polite">Um em cada linha, ou separados por vírgula. Dá para colar a lista inteira de uma vez (da planilha ou do diário).</p>
     <button class="botao grande" data-acao="comecar">Pronto, começar</button>
     <p class="dica centro">Já usou em outro aparelho?
       <label class="link" for="arquivoBackup">Restaurar cópia de segurança</label></p>
@@ -150,6 +150,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
       ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">Não teve chamada</button>`}
     </div>
+    ${rs.presentes ? "" : `<p class="dica">Marque <b>Presente</b> em quem veio. Depois de marcar, aparece embaixo do nome o espaço para a observação.</p>`}
     ${lista.length >= 6 ? `<div class="busca">
       <label for="busca" class="oculto">Procurar aluno</label>
       <input id="busca" type="search" placeholder="Procurar aluno pelo nome" autocomplete="off" value="${esc(busca)}">
@@ -282,7 +283,7 @@ export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" 
   <section class="folha">
     <div class="titulo-msg">
       <h1>Mensagens de ${dataBR(dia).slice(0, 5)}</h1>
-      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} mandadas. Copie e cole no ClassApp, na conversa com a família.` : "Ninguém com observação nesse dia."}</p>
+      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} mandadas. Toque em Enviar (ou Copiar) e mande na conversa com a família, no app que a escola usa.` : "Ninguém com observação nesse dia."}</p>
       <label class="ck" for="incluirFaltas"><input type="checkbox" id="incluirFaltas"${c.faltas ? " checked" : ""}><span>Avisar também quem faltou</span></label>
     </div>
     <div class="msgs">${cards}</div>
@@ -483,7 +484,7 @@ export function telaAjustes(E, abertos = new Set()) {
   <section class="folha">
     <h2>Aparência</h2>
     <p class="rotulo">Tema</p>
-    <div class="segmento">
+    <div class="segmento tema">
       ${[["auto", "Automático"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([v, t]) => `<label><input type="radio" name="ajTema" value="${v}"${a.tema === v ? " checked" : ""}><span>${t}</span></label>`).join("")}
     </div>
     <p class="rotulo">Tamanho da letra</p>

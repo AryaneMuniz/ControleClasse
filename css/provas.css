@@ -88,6 +88,7 @@ body[data-area=provas] main a.botao.claro { color: var(--azul); }
 .prova-txt h3 { margin: 0; }
 .prova-txt p { margin: 2px 0 0; }
 .prova-bts { display: flex; gap: 8px; flex-wrap: wrap; }
+.prova-bts .botao.claro { padding: 8px 14px; font-size: 15px; min-height: 42px; }   /* cabem 2 ou mais por linha no celular */
 
 /* ---------- Revisar ---------- */
 .topo-tela { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -290,7 +291,7 @@ body.modo-cheio { overscroll-behavior: none; }
 .modo-nav.centro { justify-content: center; }
 .aviso-trava { max-width: 460px; margin: 14px auto; }
 .passo { margin-top: 12px; }
-.passo summary { cursor: pointer; font-weight: 700; color: var(--anil); }
+.passo summary { cursor: pointer; font-weight: 700; color: var(--anil); padding: 10px 0; }   /* área de toque confortável */
 .passo ol { padding-left: 22px; margin: 4px 0 12px; }
 .pin .pin-ok { background: var(--anil-forte); color: #fff; border-color: var(--anil-forte); }
 .pin-cancelar { width: 100%; margin-top: 10px; }
@@ -363,7 +364,7 @@ body.so-direcao main { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0
 .adaptada-txt h4 { margin: 0; font-size: 15px; }
 .adaptada-txt p { margin: 2px 0 0; }
 .adaptada-bts { display: flex; gap: 6px; flex-wrap: wrap; }
-.adaptada-bts .botao { padding: 6px 10px; font-size: 14px; min-height: 36px; }
+.adaptada-bts .botao { padding: 6px 12px; font-size: 14px; min-height: 40px; }
 .sub-h1 { display: block; font-size: 16px; font-weight: 600; color: var(--azul); margin-top: 2px; }
 
 /* Adaptar: grupos fechados mostram o que está marcado */

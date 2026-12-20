@@ -4,7 +4,7 @@
 // (#provas..., ou um link de prova/resposta/aprovação), quem desenha é o provas/app.js.
 // Cada área só reage aos toques da sua própria tela (body[data-area]).
 
-import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes, fimDeSemana, teveChamada } from "./dados.js";
+import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes, fimDeSemana, teveChamada, nomesDaLista } from "./dados.js";
 import { telaHistorico, soAutomatica, semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio, diarioDia, diarioMes } from "./relatorio.js";
@@ -141,7 +141,7 @@ async function copiar(texto) {
     document.execCommand("copy");
     ta.remove();
   }
-  avisar("Copiado! Agora é só colar no ClassApp.");
+  avisar("Copiado! Agora é só colar na conversa com a família.");
 }
 
 // ---------- Registro de um aluno na chamada do dia ----------
@@ -340,7 +340,7 @@ function baixarArquivo(nome, texto, tipo) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
-const linhas = (txt) => txt.split(/\r?\n/).map((s) => s.replace(/^\s*\d+[.)-]?\s+/, "").trim()).filter(Boolean);
+const linhas = (txt) => nomesDaLista(txt);
 
 // ---------- Eventos ----------
 const naChamada = () => document.body.dataset.area === "classe";
@@ -414,6 +414,12 @@ app.addEventListener("change", (e) => {
 
 // Campos de texto: guarda enquanto digita, sem redesenhar (senão o teclado fecha).
 app.addEventListener("input", (e) => {
+  if (e.target.id === "cfgAlunos") {                // mostra quantos alunos o app entendeu
+    const n = linhas(e.target.value);
+    const el = document.getElementById("cfgContagem");
+    if (el) el.textContent = n.length ? `${n.length} ${n.length === 1 ? "aluno" : "alunos"}: ${n.slice(0, 3).join(", ")}${n.length > 3 ? "..." : ""}` : "Um em cada linha, ou separados por vírgula.";
+    return;
+  }
   if (!naChamada()) return;
   const el = e.target;
   const c = () => chamadaDe(E, turma().id, dia);
