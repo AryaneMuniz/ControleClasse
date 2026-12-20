@@ -42,3 +42,20 @@ test("relatório do aluno e geral", () => {
   assert.match(g.html, /Nenhuma chamada neste período/);
   assert.throws(() => relatorio({ E, alcance: "aluno", turmaId: "t1", alunoId: "x", p: sem, hoje: "2026-04-10" }));
 });
+
+import { diarioDia, diarioMes } from "../js/relatorio.js";
+test("diário do dia: todos os alunos com P/F, dever e observação", () => {
+  const r = diarioDia({ E, turmaId: "t1", dia: "2026-03-02", escola: "Escola Modelo", hoje: "2026-03-03" });
+  assert.match(r.nome, /^diario-3-ano-b-2026-03-02\.html$/);
+  assert.match(r.html, /Diário de classe/);
+  assert.match(r.html, /Escola Modelo/);
+  assert.match(r.html, /Zé &lt;Teste&gt;/);
+  assert.match(r.html, /Não fez a lição de casa/);
+  assert.match(r.html, /2\/2/);
+});
+test("diário do mês: grade com F para quem faltou", () => {
+  const r = diarioMes({ E, turmaId: "t1", mes: "2026-04", hoje: "2026-05-01" });
+  assert.match(r.html, /Abril de 2026/);
+  assert.match(r.html, /class="F">F</);
+  assert.equal(diarioMes({ E, turmaId: "t1", mes: "2026-07", hoje: "2026-08-01" }).html.includes("Nenhuma chamada neste mês"), true);
+});

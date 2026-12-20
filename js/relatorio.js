@@ -4,7 +4,7 @@
 // Puro (sem tela): recebe os dados e devolve o texto do arquivo. Testado em testes/relatorio.test.js.
 
 import { resumoPeriodo, fichaAluno } from "./resumo.js";
-import { dataBR, diaSemana } from "./textos.js";
+import { dataBR, diaSemana, situacao, OBS_FIXAS } from "./textos.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const pct = (v) => Math.round(v * 100) + "%";
@@ -72,9 +72,19 @@ export function relatorio({ E, alcance, turmaId, alunoId, p, ajusta = (r) => r, 
   }
   const limpo = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
   const nome = `relatorio-${alcance === "geral" ? "geral" : limpo(titulo)}-${limpo(p.rotulo)}.html`;
-  const html = `<!DOCTYPE html>
+  const html = pagina(`${esc(titulo)} · ${esc(p.rotulo)}`, `
+  <h1>${esc(titulo)}</h1>
+  <p>${esc(sub)}${E.professora ? ` · ${esc(E.professora)}` : ""}</p>
+  <p class="per">${esc(p.rotulo)}</p>
+  <p>${dataBR(p.de)} a ${dataBR(p.ate)}</p>`, corpo, hoje);
+  return { nome, html };
+}
+
+// Página do arquivo baixado (relatórios e diário): abre no navegador, imprime ou vira PDF.
+function pagina(tituloAba, cabecalho, corpo, hoje) {
+  return `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(titulo)} · ${esc(p.rotulo)}</title>
+<title>${tituloAba}</title>
 <style>
   * { box-sizing: border-box; }
   body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0f1a3d; margin: 0; background: #eef2fb; }
@@ -112,16 +122,96 @@ export function relatorio({ E, alcance, turmaId, alunoId, p, ajusta = (r) => r, 
     section { box-shadow: none; border: 1px solid #d5ddf0; break-inside: avoid-page; }
     tr { break-inside: avoid; }
   }
+  /* diário */
+  table.diario td, table.diario th { text-align: left; }
+  table.diario td.c:first-child { min-width: 0; width: 3em; }
+  table.diario td.c, table.diario th.c { text-align: center; }
+  table.diario tr.falta td { color: #8a93ad; }
+  table.diario td.obs { color: #d62839; font-weight: 600; }
+  table.grade { font-size: 12px; }
+  table.grade th, table.grade td { text-align: center; padding: 4px 2px; border: 1px solid #e3e9f6; }
+  table.grade td:first-child, table.grade th:first-child { text-align: left; min-width: 10em; padding-left: 6px; }
+  table.grade td.F { color: #d62839; font-weight: 700; }
+  table.grade td.o { background: #fdecee; }
+  .assina { margin-top: 36px; display: flex; gap: 30px; flex-wrap: wrap; }
+  .assina div { flex: 1 1 220px; border-top: 1px solid #0f1a3d; padding-top: 4px; font-size: 13px; color: #55607e; }
+  .legenda { font-size: 13px; color: #55607e; }
+  @media print { @page { margin: 12mm; } table.grade { font-size: 10px; } }
 </style></head><body><main>
-<header>
-  <h1>${esc(titulo)}</h1>
-  <p>${esc(sub)}${E.professora ? ` · ${esc(E.professora)}` : ""}</p>
-  <p class="per">${esc(p.rotulo)}</p>
-  <p>${dataBR(p.de)} a ${dataBR(p.ate)}</p>
+<header>${cabecalho}
 </header>
 ${corpo}
 <button class="imprimir" onclick="print()">Imprimir ou salvar em PDF</button>
 <p class="rodape">Feito no Controle de Classe em ${dataBR(hoje)}.</p>
 </main></body></html>`;
-  return { nome, html };
+}
+
+const limpoArq = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+const maiusc = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+// Quem estava na turma no dia: os ativos e quem tem registro (mesmo que tenha saído depois).
+const daTurmaNoDia = (t, c) => t.alunos.filter((a) => a.ativo !== false || c?.r?.[a.id]).sort(porNome);
+
+// Diário de UM dia: lista de chamada com presença, dever e observação de cada aluno.
+export function diarioDia({ E, turmaId, dia, escola = "", ajusta = (r) => r, hoje }) {
+  const t = E.turmas.find((x) => x.id === turmaId) || E.turmas[0];
+  const c = E.chamadas[t.id]?.[dia] || { r: {} };
+  const regs = ajusta(c.r || {});
+  const alunos = daTurmaNoDia(t, c);
+  let pres = 0, fez = 0, obs = 0;
+  const linhas = alunos.map((a, i) => {
+    const s = situacao(regs[a.id]);
+    const r = regs[a.id] || {};
+    if (s.tipo !== "falta") pres++;
+    if (s.tipo !== "falta" && r.f && !OBS_FIXAS.includes(r.o)) fez++;
+    if (s.tipo === "obs") obs++;
+    const dever = s.tipo === "falta" ? "–" : r.f && !OBS_FIXAS.includes(r.o) ? "Fez" : "Não fez";
+    const texto = s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "";
+    return `<tr class="${s.tipo === "falta" ? "falta" : ""}"><td class="c">${i + 1}</td><td>${esc(a.nome)}</td><td class="c">${s.tipo === "falta" ? "F" : "P"}</td><td class="c">${dever}</td><td class="obs">${texto}</td></tr>`;
+  });
+  const corpo = `<section>
+  ${placar([[`${pres}/${alunos.length}`, "presentes"], [alunos.length - pres, "faltas"], [fez, "fizeram o dever"], [obs, "observações", true]])}
+  <h3>Chamada</h3>
+  ${tabela(["Nº", "Aluno", "Presença", "Dever", "Observação"], linhas, "diario")}
+  <p class="legenda">P = presente · F = faltou</p>
+  <div class="assina"><div>Assinatura da professora</div><div>Visto da coordenação</div></div>
+</section>`;
+  const cab = `
+  <h1>Diário de classe</h1>
+  <p>${[escola, t.nome, E.professora].filter(Boolean).map(esc).join(" · ")}</p>
+  <p class="per">${maiusc(diaSemana(dia))}, ${dataBR(dia)}</p>`;
+  return { nome: `diario-${limpoArq(t.nome)}-${dia}.html`, html: pagina(`Diário ${esc(t.nome)} · ${dataBR(dia)}`, cab, corpo, hoje) };
+}
+
+// Diário do MÊS: a grade do diário de papel (aluno × dia), P/F, com as observações embaixo.
+export function diarioMes({ E, turmaId, mes, escola = "", ajusta = (r) => r, hoje }) {
+  const t = E.turmas.find((x) => x.id === turmaId) || E.turmas[0];
+  const ch = E.chamadas[t.id] || {};
+  const dias = Object.keys(ch).filter((d) => d.startsWith(mes) && Object.values(ch[d].r || {}).some((r) => r.p)).sort();
+  const alunos = t.alunos.filter((a) => a.ativo !== false || dias.some((d) => ch[d].r?.[a.id])).sort(porNome);
+  const obsLista = [];
+  const linhas = alunos.map((a, i) => {
+    let faltas = 0;
+    const cels = dias.map((d) => {
+      const s = situacao(ajusta(ch[d].r || {})[a.id]);
+      if (s.tipo === "falta") { faltas++; return `<td class="F">F</td>`; }
+      if (s.tipo === "obs") { obsLista.push({ d, a, s }); return `<td class="o">P*</td>`; }
+      return `<td>P</td>`;
+    }).join("");
+    return `<tr><td>${i + 1}. ${esc(a.nome)}</td>${cels}<td><b>${faltas}</b></td></tr>`;
+  });
+  const [ano, m] = mes.split("-");
+  const NOMES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const corpo = dias.length ? `<section>
+  <h3>Frequência</h3>
+  ${tabela(["Aluno", ...dias.map((d) => d.slice(8)), "Faltas"], linhas, "grade")}
+  <p class="legenda">P = presente · F = faltou · P* = presente com observação (lista abaixo)</p>
+  ${obsLista.length ? `<h3>Observações</h3>${tabela(["Dia", "Aluno", "Observação"], obsLista.map(({ d, a, s }) => `<tr><td>${dataBR(d).slice(0, 5)}</td><td>${esc(a.nome)}</td><td class="obs">${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}</td></tr>`), "diario")}` : ""}
+  <div class="assina"><div>Assinatura da professora</div><div>Visto da coordenação</div></div>
+</section>` : `<section><p class="vazio">Nenhuma chamada neste mês.</p></section>`;
+  const cab = `
+  <h1>Diário de classe</h1>
+  <p>${[escola, t.nome, E.professora].filter(Boolean).map(esc).join(" · ")}</p>
+  <p class="per">${NOMES[Number(m) - 1]} de ${ano}</p>
+  <p>${dias.length} aula${dias.length === 1 ? "" : "s"} com chamada</p>`;
+  return { nome: `diario-${limpoArq(t.nome)}-${mes}.html`, html: pagina(`Diário ${esc(t.nome)} · ${NOMES[Number(m) - 1]}/${ano}`, cab, corpo, hoje) };
 }

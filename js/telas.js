@@ -3,7 +3,7 @@
 // assim um nome com "<" não quebra a página.
 
 import { chamadaDe, diasComChamada, fimDeSemana, teveChamada, diasComPendentes } from "./dados.js";
-import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral, mensagemPronta, SEM_NOME } from "./textos.js";
+import { situacao, MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral, mensagemPronta, SEM_NOME } from "./textos.js";
 import { icone } from "./icones.js";
 import { resumoPeriodo, fichaAluno, sequencias, TIPOS_PERIODO } from "./resumo.js";
 
@@ -103,7 +103,8 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
       ${dia !== hoje ? `<button class="chip" data-acao="irDia" data-dia="${hoje}">Voltar para hoje</button>` : ""}
     </div>
     ${anteriores.length ? `<div class="anteriores"><span>Chamadas anteriores:</span>${anteriores.map((d) => `<button class="chip" data-acao="irDia" data-dia="${d}">${dataBR(d).slice(0, 5)}</button>`).join("")}</div>` : ""}
-    <button class="chip bt-cal" data-acao="calAbrir" aria-expanded="${cal ? "true" : "false"}">${icone("calendario")} ${cal ? "Fechar calendário" : "Calendário"}</button>
+    <div class="linha-chips"><button class="chip bt-cal" data-acao="calAbrir" aria-expanded="${cal ? "true" : "false"}">${icone("calendario")} ${cal ? "Fechar calendário" : "Calendário"}</button>
+    <a class="chip" href="#historico">${icone("historico")} Histórico</a></div>
     ${cal ? calendario(E, t, dia, hoje, cal) : ""}`;
 
   if (!lista.length) return `<section class="folha">${topo}<div class="vazio"><h2>A turma ${esc(t.nome)} ainda não tem alunos</h2><a class="botao" href="#turma">Adicionar alunos</a></div></section>`;
@@ -157,6 +158,58 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
     <div id="lista" class="lista">${linhas}</div>
   </section>
   <div class="rodape"><button class="botao grande" data-acao="fechar">Fechar chamada e montar mensagens</button></div>`;
+}
+
+// ---------- Histórico de chamadas ----------
+// Todos os dias com chamada (e os marcados "não teve chamada"), do mais novo ao mais velho,
+// separados por mês. Cada dia abre e mostra quem faltou e as observações.
+export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2) {
+  const dias = E.chamadas[t.id] || {};
+  const lista = Object.keys(dias).filter((d) => teveChamada(dias[d]) || dias[d].semAula).sort().reverse();
+  const meses = [...new Set(lista.map((d) => d.slice(0, 7)))];
+  const visiveis = meses.slice(0, mesesMostrar);
+  const nome = (id) => t.alunos.find((a) => a.id === id);
+  const umDia = (d) => {
+    const c = dias[d];
+    if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Não teve chamada</span></span></li>`;
+    const regs = efetivos(E, c.r);
+    // quem estava na turma naquele dia: os ativos e quem tem registro (mesmo que tenha saído depois)
+    const alunos = t.alunos.filter((a) => a.ativo !== false || c.r[a.id]).sort(porNome);
+    const rs = resumo(alunos, regs);
+    const faltas = alunos.filter((a) => situacao(regs[a.id]).tipo === "falta");
+    const obs = alunos.map((a) => ({ a, s: situacao(regs[a.id]) })).filter((x) => x.s.tipo === "obs");
+    const envios = c.mApagadas ? [] : paraMandar(alunos, regs, c.faltas);
+    const mandadas = envios.filter((x) => c.m?.[x.aluno.id]?.env).length;
+    return `<li><details class="hist-dia" data-hist="${d}"${abertosHist.has(d) ? " open" : ""}>
+      <summary><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b>
+        <span class="dica">${rs.presentes} de ${rs.total} presentes${obs.length ? ` · ${obs.length} observaç${obs.length === 1 ? "ão" : "ões"}` : ""}</span></span></summary>
+      <div class="hist-corpo">
+        <p class="dica">${faltas.length ? `Faltaram ${faltas.length}` : "Ninguém faltou"} · ${obs.length ? `${obs.length} com observação` : "nenhuma observação"}</p>
+        <ol class="hist-alunos">${alunos.map((a) => { const s = situacao(regs[a.id]); return `<li class="${s.tipo}">
+          <a href="#aluno-${a.id}">${esc(a.nome)}</a>
+          <span class="hist-sit">${s.tipo === "falta" ? "Faltou" : s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "Presente"}</span></li>`; }).join("")}</ol>
+        <p class="dica">${c.mApagadas ? "Mensagens deste dia apagadas." : envios.length ? `Mensagens: ${mandadas} de ${envios.length} mandadas.` : "Sem mensagens para mandar."}</p>
+        <div class="acoes"><button class="botao" data-acao="baixarDiarioDia" data-dia="${d}">${icone("baixar")} Baixar o diário do dia</button>
+          <button class="botao claro" data-acao="abrirChamada" data-dia="${d}">${icone("editar")} Abrir esta chamada</button>
+          ${envios.length > mandadas ? `<button class="botao claro" data-acao="abrirMensagens" data-dia="${d}">${icone("copiar")} Ver as mensagens</button>` : ""}</div>
+      </div></details></li>`;
+  };
+  const MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  return `
+  <section class="folha historico">
+    <div class="topo-hist"><a class="chip" href="#chamada">${icone("esq")} Chamada</a></div>
+    <h1>Histórico de chamadas</h1>
+    <p class="dica">Turma ${esc(t.nome)}. Toque num dia para ver quem faltou e as observações. Tudo fica guardado neste aparelho.</p>
+    ${!lista.length ? `<p class="vazio">Nenhuma chamada ainda.</p>` : visiveis.map((m) => {
+      const [a, n] = m.split("-").map(Number);
+      const doMes = lista.filter((d) => d.startsWith(m));
+      const comCh = doMes.filter((d) => teveChamada(dias[d])).length;
+      return `<div class="hist-mes"><h2>${MES[n - 1]} de ${a} <small class="dica">${comCh} chamada${comCh === 1 ? "" : "s"}</small></h2>
+        ${comCh ? `<button class="chip" data-acao="baixarDiarioMes" data-mes="${m}">${icone("baixar")} Diário do mês</button>` : ""}</div>
+        <ul class="hist-lista">${doMes.map(umDia).join("")}</ul>`;
+    }).join("")}
+    ${meses.length > visiveis.length ? `<div class="acoes"><button class="botao claro" data-acao="histMais">Ver meses anteriores (${meses.length - visiveis.length})</button></div>` : ""}
+  </section>`;
 }
 
 // ---------- Mensagens ----------
@@ -508,6 +561,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
       <div class="atalhos">
         <a class="botao" href="#mensagens">${icone("copiar")} ${faltamMandar ? "Mandar mensagens" : "Ver mensagens"}</a>
         <a class="botao claro" href="#chamada">Ver a chamada</a>
+        <a class="botao claro" href="#historico">${icone("historico")} Histórico</a>
       </div>` : c?.semAula ? `
       <p class="chamada-livre">Hoje não teve chamada.</p>
       <button class="chip" data-acao="desfazerSemChamada" data-dia="${hoje}">${icone("refazer")} Desfazer</button>` : fimDeSemana(hoje) ? `

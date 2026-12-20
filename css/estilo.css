@@ -371,7 +371,9 @@ td a { color: var(--azul); font-weight: 700; }
 .por-obs summary { font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 
 /* ---------- Calendário da Chamada ---------- */
-.bt-cal { margin-top: 10px; }
+.bt-cal { margin-top: 0; }
+.linha-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.linha-chips .chip { text-decoration: none; }
 .calendario { margin-top: 12px; border: 1.5px solid var(--borda); border-radius: 12px; padding: 10px; max-width: 420px; }
 .cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .cal-topo strong { font-size: 17px; }
@@ -426,3 +428,28 @@ td a { color: var(--azul); font-weight: 700; }
 .pendentes .dia-pend[open] > summary::after { transform: rotate(-135deg); margin-top: 5px; }
 .pendentes .dia-pend > .acoes { margin-top: 10px; }
 .perigo-texto { color: var(--margem) !important; }
+
+/* Histórico de chamadas */
+.historico .topo-hist .chip { text-decoration: none; }
+.historico h1 { margin-top: 12px; }
+.hist-mes { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 22px 0 8px; }
+.hist-mes h2 { margin: 0; font-size: 18px; }
+.hist-alunos { margin: 6px 0 10px; padding-left: 26px; }
+.hist-alunos li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--borda); }
+.hist-alunos li a { color: inherit; text-decoration: none; font-weight: 600; }
+.hist-sit { text-align: right; font-size: 14px; color: var(--apagado); }
+.hist-alunos li.falta a, .hist-alunos li.falta .hist-sit { color: var(--apagado); opacity: .8; }
+.hist-alunos li.falta .hist-sit { font-weight: 700; }
+.hist-alunos li.obs .hist-sit { color: var(--margem); font-weight: 700; }
+.hist-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.hist-dia { border: 1.5px solid var(--borda); border-radius: 12px; padding: 8px 14px; }
+li.hist-dia.sem { display: flex; min-height: 44px; align-items: center; opacity: .65; border-style: dashed; }
+.hist-dia > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.hist-dia > summary::-webkit-details-marker { display: none; }
+.hist-dia > summary::after { content: ""; width: 9px; height: 9px; border-right: 2.5px solid var(--azul); border-bottom: 2.5px solid var(--azul); transform: rotate(45deg); margin: -5px 4px 0 0; transition: transform .15s; flex: none; }
+.hist-dia[open] > summary::after { transform: rotate(-135deg); margin-top: 5px; }
+.hist-dia summary .dica { display: block; }
+.hist-corpo p { margin: 8px 0; }
+.hist-obs { margin: 0 0 8px; padding-left: 20px; }
+.hist-obs li { margin: 3px 0; }
+.hist-corpo .acoes { margin-top: 8px; }

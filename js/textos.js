@@ -64,7 +64,7 @@ const inicioMinusculo = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 // O que aconteceu com um aluno no dia, a partir do registro da chamada.
 // r = { p: presente, f: fez o dever, o: observação escolhida, n: texto escrito }
 // Devolve { tipo: "falta" | "ok" | "obs", obs, nota, outra }
-export function situacao(r) {
+export function situacao(r) {  // usada também no Histórico
   if (!r || !r.p) return { tipo: "falta" };
   const nota = String(r.n || "").trim();
   if (r.o === OUTRA) {

@@ -5,9 +5,9 @@
 // Cada área só reage aos toques da sua própria tela (body[data-area]).
 
 import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes, fimDeSemana, teveChamada } from "./dados.js";
-import { soAutomatica, semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
+import { telaHistorico, soAutomatica, semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
-import { relatorio } from "./relatorio.js";
+import { relatorio, diarioDia, diarioMes } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
 import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
 import * as Provas from "./provas/app.js";
@@ -16,7 +16,7 @@ import { icone } from "./icones.js";
 let E = carregar() || vazio();
 let dia = hojeISO();
 const app = document.getElementById("app");
-const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes"];
+const TELAS = ["inicio", "chamada", "mensagens", "turma", "ajustes", "historico"];
 let perRef = hojeISO();                 // dia de referência do período das estatísticas
 let perOutro = { de: hojeISO().slice(0, 8) + "01", ate: hojeISO() }; // "Datas" escolhidas
 let busca = "";  // filtro de nome na Chamada
@@ -24,7 +24,9 @@ let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
 let mp = { modelo: "", para: "turma" };
 const fdsOk = new Set();                    // fins de semana em que a professora quis fazer chamada
-const abertosDias = new Set();              // dias anteriores abertos em "Ficaram sem mandar"
+const abertosDias = new Set();
+const abertosHist = new Set();              // dias abertos no Histórico
+let histMeses = 2;                          // quantos meses o Histórico mostra              // dias anteriores abertos em "Ficaram sem mandar"
 const diaDo = (el) => el.closest("[data-dia]")?.dataset.dia || dia;   // cartão de outro dia ou o dia da tela
 const abertos = new Set();                  // partes dos Ajustes abertas     // Mensagem pronta escolhida em Mensagens
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
@@ -55,7 +57,7 @@ function desenhar() {
   const t = turma();
   const hoje = hojeISO();
   document.body.dataset.tela = tela;
-  const aba = ["aluno", "ajustes"].includes(tela) ? "inicio" : tela;   // ficha e Ajustes abrem pelo Início
+  const aba = ["aluno", "ajustes"].includes(tela) ? "inicio" : tela === "historico" ? "chamada" : tela;   // ficha e Ajustes abrem pelo Início
   document.querySelectorAll(".abas a").forEach((a) => a.setAttribute("aria-current", a.hash === "#" + aba ? "page" : "false"));
 
   if (tela === "chamada") preencherInicio(t, hoje);
@@ -66,6 +68,7 @@ function desenhar() {
     tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca, fdsOk.has(dia)) :
     tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp, abertosDias) :
     tela === "ajustes" ? telaAjustes(E, abertos) :
+    tela === "historico" ? telaHistorico(E, t, abertosHist, histMeses) :
     telaTurma(E, t);
   document.querySelectorAll(".msg textarea, .geral textarea, .pronta textarea, .modelo textarea").forEach(crescer);
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
@@ -192,6 +195,20 @@ const acoes = {
   desfazerSemChamada(b) { delete chamadaDe(E, turma().id, b.dataset.dia || dia).semAula; guardar(); desenhar(); },
   fdsMesmoAssim() { fdsOk.add(dia); desenhar(); },
   verPendentes() { dia = hojeISO(); },
+  abrirChamada(b) { dia = b.dataset.dia; calMes = null; location.hash = "#chamada"; scrollTo(0, 0); },
+  abrirMensagens(b) { dia = b.dataset.dia; location.hash = "#mensagens"; scrollTo(0, 0); },
+  histMais() { histMeses += 3; desenhar(); },
+  // Diário (estrutura do diário de classe), para imprimir ou salvar em PDF.
+  baixarDiarioDia(b) {
+    const r = diarioDia({ E, turmaId: turma().id, dia: b.dataset.dia, escola: Provas.dadosParaCopia()?.escola || "", ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
+    baixarArquivo(r.nome, r.html, "text/html");
+    avisar("Diário baixado. Abra o arquivo para ver, imprimir ou salvar em PDF.");
+  },
+  baixarDiarioMes(b) {
+    const r = diarioMes({ E, turmaId: turma().id, mes: b.dataset.mes, escola: Provas.dadosParaCopia()?.escola || "", ajusta: (x) => efetivos(E, x), hoje: hojeISO() });
+    baixarArquivo(r.nome, r.html, "text/html");
+    avisar("Diário do mês baixado. Abra o arquivo para ver, imprimir ou salvar em PDF.");
+  },
   async apagarMsgsDia(b) {
     const d = b.dataset.dia;
     const [, m, dd] = d.split("-");
@@ -329,6 +346,7 @@ app.addEventListener("click", (e) => {
 app.addEventListener("toggle", (e) => {
   const d = e.target;
   if (d.dataset?.secao) d.open ? abertos.add(d.dataset.secao) : abertos.delete(d.dataset.secao);
+  if (d.dataset?.hist) d.open ? abertosHist.add(d.dataset.hist) : abertosHist.delete(d.dataset.hist);
   if (d.dataset?.dpend) d.open ? abertosDias.add(d.dataset.dpend) : abertosDias.delete(d.dataset.dpend);
 }, true);
 
