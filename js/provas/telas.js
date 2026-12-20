@@ -87,6 +87,7 @@ function listaAdaptadas(E, p, turma) {
         <button class="botao claro" data-acao="imprimir" ${d}>${icone("imprimir")} PDF</button>
         ${COM_LINK && ad.aj?.som ? `<button class="botao claro" data-acao="enviar-link" ${d}>${icone("copia")} Link</button>` : ""}
         <a class="botao claro" href="#prova-adaptar/${p.id}/${ad.id}">${icone("adaptar")} Ajustar</a>
+        <button class="botao claro perigo-texto" data-acao="adapt-apagar" ${d}>${icone("lixo")} Apagar</button>
         ${botoesAprovacao(E, alvo)}
       </div>
     </li>`;
@@ -123,6 +124,7 @@ export function telaInicio(E, turma) {
         <a class="botao claro" href="#prova-editar/${p.id}">${icone("editar")} Revisar</a>
         <button class="botao claro" data-acao="original-word" data-id="${p.id}">${icone("word")} Word</button>
         <button class="botao claro" data-acao="original-pdf" data-id="${p.id}">${icone("imprimir")} PDF</button>
+        <button class="botao claro perigo-texto" data-acao="prova-apagar" data-id="${p.id}">${icone("lixo")} Apagar</button>
         ${botoesAprovacao(E, p, p.adaptadas?.some((a) => !a.nova))}
       </div>
       ${listaAdaptadas(E, p, turma)}

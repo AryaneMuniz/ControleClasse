@@ -577,7 +577,9 @@ document.addEventListener("click", async (e) => {
     }
     case "prova-apagar": {
       const alvo = E.provas.find((x) => x.id === b.dataset.id);
-      if (!alvo || !(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}" deste aparelho?`, "Apagar"))) return;
+      if (!alvo) return;
+      const nAd = adaptadasDe(alvo).filter((a) => !a.nova).length;
+      if (!(await confirmar(`Apagar a prova "${alvo.nome || alvo.titulo}"${nAd ? ` e ${nAd === 1 ? "a adaptação dela" : `as ${nAd} adaptações dela`}` : ""}? Não dá para desfazer.`, "Apagar"))) return;
       E.provas = E.provas.filter((x) => x !== alvo); guardar(true);
       return rota().tela === "inicio" ? desenhar() : navegar("#provas");
     }
