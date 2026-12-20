@@ -128,3 +128,20 @@ export function nomesDaLista(txt) {
     .map((s) => s.replace(/^\s*\d+\s*[.)º°-]?\s*/, "").replace(/\s+/g, " ").trim())
     .filter((s) => s && !/^\d+$/.test(s));
 }
+
+// Dias úteis sem chamada registrada (nem marcados "sem chamada"), do mais novo ao mais antigo:
+// de "janela" dias atrás (ou da primeira chamada da turma, o que vier depois) até ontem.
+export function diasSemChamada(e, turmaId, hoje, janela = 21) {
+  const ch = e.chamadas[turmaId] || {};
+  const feitos = Object.keys(ch).filter((d) => teveChamada(ch[d])).sort();
+  if (!feitos.length) return [];
+  const [a, m, d] = hoje.split("-").map(Number);
+  const dias = [];
+  for (let i = 1; i <= janela; i++) {
+    const iso = hojeISO(new Date(a, m - 1, d - i));
+    if (iso < feitos[0]) break;
+    if (fimDeSemana(iso) || ch[iso]?.semAula || teveChamada(ch[iso])) continue;
+    dias.push(iso);
+  }
+  return dias;
+}

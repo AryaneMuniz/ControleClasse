@@ -9,7 +9,7 @@ import { telaHistorico, soAutomatica, semAcento, telaConfig, telaInicio, telaAlu
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio, diarioDia, diarioMes } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
-import { OUTRA, OBS_FIXAS, NAO_FEZ } from "./textos.js";
+import { OUTRA, OBS_FIXAS, NAO_FEZ, dataBR } from "./textos.js";
 import * as Provas from "./provas/app.js";
 import { icone } from "./icones.js";
 
@@ -26,7 +26,8 @@ let mp = { modelo: "", para: "turma" };
 const fdsOk = new Set();                    // fins de semana em que a professora quis fazer chamada
 const abertosDias = new Set();
 const abertosHist = new Set();              // dias abertos no Histórico
-let histF = { dia: "", aluno: "", mes: "", tipo: "marcas" }; // filtros do Histórico
+const HIST_VAZIO = { dia: "", aluno: "", obs: "", obsPer: "mes", mes: "", tipo: "marcas" };
+let histF = { ...HIST_VAZIO }; // filtros do Histórico
 let histMeses = 2;                          // quantos meses o Histórico mostra              // dias anteriores abertos em "Ficaram sem mandar"
 const diaDo = (el) => el.closest("[data-dia]")?.dataset.dia || dia;   // cartão de outro dia ou o dia da tela
 const abertos = new Set();                  // partes dos Ajustes abertas     // Mensagem pronta escolhida em Mensagens
@@ -208,6 +209,39 @@ const acoes = {
     if (histF.dia && r && r.getBoundingClientRect().top > innerHeight - 200) r.scrollIntoView({ behavior: "smooth", block: "start" });
   },
   histLimparDia() { histF.dia = ""; desenhar(); },
+  histDoAluno(b) { histF = { ...HIST_VAZIO, aluno: b.dataset.id }; location.hash = "#historico"; scrollTo(0, 0); },
+  histVerAluno(b) { histF.aluno = b.dataset.id; histF.dia = ""; desenhar(); document.querySelector(".hist-resultado")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
+  histObsLimpar() { histF.obs = ""; desenhar(); },
+  histObsPer(b) { histF.obsPer = b.dataset.per; desenhar(); },
+  // Copia as presenças (e, se marcado, as observações) de outro dia para a chamada aberta.
+  copiarChamada() {
+    const de = document.getElementById("copiaDe")?.value;
+    const comObs = document.getElementById("copiaObs")?.checked;
+    const t = turma();
+    const src = E.chamadas[t.id]?.[de];
+    if (!src) return;
+    const c = chamadaDe(E, t.id, dia);
+    c.r = {};
+    for (const a of t.alunos) {
+      if (a.ativo === false) continue;
+      const r = src.r[a.id];
+      const p = !!r?.p;
+      c.r[a.id] = comObs && r ? { p, f: !!r.f, o: r.o || "", n: r.n || "" } : { p, f: p, o: "", n: "" };
+    }
+    delete c.iniciada; delete c.semAula;
+    guardar(); desenhar();
+    avisar(`Chamada de ${dataBR(de).slice(0, 5)} copiada. Ajuste o que for diferente.`);
+  },
+  semChamadaVarios(b) {
+    const t = turma();
+    for (const d of b.dataset.dias.split(",")) {
+      const c = chamadaDe(E, t.id, d);
+      if (teveChamada(c)) continue;
+      c.semAula = true; c.r = {}; delete c.iniciada;
+    }
+    guardar(); desenhar();
+    avisar("Dias marcados sem chamada.");
+  },
   histTipo(b) { histF.tipo = b.dataset.tipo; desenhar(); },
   histCalMes(b) {
     const [a, m] = (histF.mes || (histF.dia || hojeISO()).slice(0, 7)).split("-").map(Number);
@@ -381,6 +415,7 @@ app.addEventListener("change", (e) => {
   const el = e.target;
   if (el.id === "data") { dia = el.value || hojeISO(); desenhar(); return; }
   if (el.id === "histAluno") { histF.aluno = el.value; histF.dia = ""; histF.tipo = "marcas"; desenhar(); return; }
+  if (el.id === "histObs") { histF.obs = el.value; histF.dia = ""; desenhar(); return; }
   if (el.id === "incluirFaltas") { chamadaDe(E, turma().id, dia).faltas = el.checked; guardar(); desenhar(); return; }
   if (el.dataset.aj) {
     E.aj[el.dataset.aj] = el.type === "checkbox" ? el.checked : /^(lembrarBackup|inicioLetivo|avisoSeguidas)$/.test(el.dataset.aj) ? Number(el.value) : el.value;
@@ -486,7 +521,7 @@ function atualizarSeletor() {
 
 document.getElementById("turmaSel").addEventListener("change", (e) => {
   E.turmaAtual = e.target.value;
-  histF = { dia: "", aluno: "", mes: "", tipo: "marcas" };
+  histF = { ...HIST_VAZIO };
   guardar(); desenhar();
 });
 

@@ -1,6 +1,6 @@
 // relatorio.js — monta o relatório para baixar (um arquivo .html que abre no navegador e
-// pode ser impresso ou salvo em PDF). Três alcances: "turma", "aluno" e "geral" (todas as
-// turmas). O período é o mesmo das estatísticas (mês, bimestre, semestre, ano ou datas).
+// pode ser impresso ou salvo em PDF). Alcances: "turma", "aluno", "fichas" (uma folha por aluno,
+// para o conselho de classe) e "geral" (todas as turmas). O período é o mesmo das estatísticas (mês, bimestre, semestre, ano ou datas).
 // Puro (sem tela): recebe os dados e devolve o texto do arquivo. Testado em testes/relatorio.test.js.
 
 import { resumoPeriodo, fichaAluno } from "./resumo.js";
@@ -48,7 +48,25 @@ function secaoAluno(t, al, chamadas, p, ajusta) {
 </section>`;
 }
 
-// alcance: "turma" | "aluno" | "geral". Devolve { nome, html }.
+// Ficha de conselho de classe: uma folha por aluno, com números, observações do período e
+// linhas em branco para as anotações do conselho.
+function fichaConselho(t, al, chamadas, p, ajusta) {
+  const f = fichaAluno(chamadas, al, p.de, p.ate, ajusta);
+  const obs = f.registros.filter((x) => x.s.tipo === "obs");
+  const faltas = f.registros.filter((x) => x.s.tipo === "falta");
+  return `<section class="ficha">
+  <h2>${esc(al.nome)}</h2>
+  ${!f.dias ? `<p class="vazio">Nenhuma chamada neste período.</p>` : `
+  ${placar([[pct(f.presenca), "de presença"], [pct(f.dever), "fez o dever"], [f.faltas, f.faltas === 1 ? "falta" : "faltas"], [f.obs, f.obs === 1 ? "observação" : "observações", true]])}
+  <p class="linha-dados">${f.dias} aula${f.dias === 1 ? "" : "s"} com chamada · Não fez a lição de casa: ${f.naoFez} · Caderno incompleto: ${f.incompleto} · Outras: ${f.outras}</p>
+  ${faltas.length ? `<p class="linha-dados"><b>Faltas:</b> ${faltas.map((x) => dataBR(x.data).slice(0, 5)).join(", ")}</p>` : ""}
+  ${obs.length ? `<h3>Observações</h3><ul class="obs-lista">${obs.map((x) => `<li><b>${dataBR(x.data).slice(0, 5)}</b> ${esc(x.s.obs)}${x.nota ? ` (${esc(x.nota)})` : ""}</li>`).join("")}</ul>` : `<p class="linha-dados">Nenhuma observação no período.</p>`}`}
+  <h3>Anotações do conselho</h3>
+  <div class="pauta"></div>
+</section>`;
+}
+
+// alcance: "turma" | "aluno" | "fichas" | "geral". Devolve { nome, html }.
 export function relatorio({ E, alcance, turmaId, alunoId, p, ajusta = (r) => r, hoje }) {
   const t = E.turmas.find((x) => x.id === turmaId) || E.turmas[0];
   const ch = (tt) => E.chamadas[tt.id] || {};
@@ -58,6 +76,9 @@ export function relatorio({ E, alcance, turmaId, alunoId, p, ajusta = (r) => r, 
     if (!al) throw new Error("Escolha o aluno.");
     titulo = al.nome; sub = t.nome;
     corpo = secaoAluno(t, al, ch(t), p, ajusta);
+  } else if (alcance === "fichas") {
+    titulo = `Conselho de classe · ${t.nome}`; sub = `${ativos(t).length} alunos`;
+    corpo = ativos(t).map((al) => fichaConselho(t, al, ch(t), p, ajusta)).join("");
   } else if (alcance === "geral") {
     titulo = "Relatório geral"; sub = `${E.turmas.length} turma${E.turmas.length === 1 ? "" : "s"}`;
     const linhas = E.turmas.map((tt) => {
@@ -121,7 +142,14 @@ function pagina(tituloAba, cabecalho, corpo, hoje) {
     header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     section { box-shadow: none; border: 1px solid #d5ddf0; break-inside: avoid-page; }
     tr { break-inside: avoid; }
+    section.ficha { border: 0; padding: 0; } section.ficha + section.ficha { break-before: page; }
   }
+  /* fichas do conselho */
+  .linha-dados { margin: 10px 0 0; font-size: 14px; }
+  .obs-lista { margin: 0; padding-left: 18px; font-size: 14px; columns: 2; column-gap: 24px; }
+  .obs-lista li { break-inside: avoid; margin: 2px 0; }
+  .pauta { height: 7.5em; background: repeating-linear-gradient(transparent 0 1.45em, #c9d6f2 1.45em calc(1.45em + 1px)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media (max-width: 560px) { .obs-lista { columns: 1; } }
   /* diário */
   table.diario td, table.diario th { text-align: left; }
   table.diario td.c:first-child { min-width: 0; width: 3em; }

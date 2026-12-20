@@ -59,3 +59,13 @@ test("diário do mês: grade com F para quem faltou", () => {
   assert.match(r.html, /class="F">F</);
   assert.equal(diarioMes({ E, turmaId: "t1", mes: "2026-07", hoje: "2026-08-01" }).html.includes("Nenhuma chamada neste mês"), true);
 });
+
+test("fichas do conselho: uma por aluno ativo, com observações e espaço para anotações", () => {
+  const r = relatorio({ E, alcance: "fichas", turmaId: "t1", p: bim, hoje: "2026-04-10" });
+  assert.equal((r.html.match(/<section class="ficha">/g) || []).length, 2);
+  assert.match(r.html, /Conselho de classe · 3º ano B/);
+  assert.match(r.html, /<b>02\/03<\/b> Não fez a lição de casa/);
+  assert.match(r.html, /Anotações do conselho/);
+  assert.match(r.html, /section\.ficha \+ section\.ficha \{ break-before: page; \}/);
+  assert.doesNotMatch(r.html, /<Teste>/);
+});

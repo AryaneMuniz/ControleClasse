@@ -484,3 +484,23 @@ li.hist-dia.sem > span { opacity: .65; }
 .hist-al li.falta span { color: var(--margem); font-weight: 700; }
 .hist-al li.obs span { font-weight: 700; }
 .hist-alunos li.al-destaque { background: var(--marca); border-radius: 8px; padding-inline: 8px; margin-inline: -8px; }
+button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; }
+.hist-filtros select + label { margin-top: 10px; }
+
+/* Chamada: copiar de outro dia */
+.copiar-ch { margin: 12px 0 4px; border: 1.5px dashed var(--borda); border-radius: 12px; padding: 6px 14px; }
+.copiar-ch > summary { cursor: pointer; font-weight: 700; color: var(--azul); min-height: 40px; display: flex; align-items: center; gap: 8px; }
+.copiar-ch[open] { padding-bottom: 12px; }
+.copiar-ch label[for="copiaDe"] { display: block; font-weight: 700; margin: 6px 0; }
+.copiar-ch select { width: 100%; max-width: 420px; }
+.copiar-ch .linha-ck { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.copiar-ch .dica { margin: 8px 0 0; }
+
+/* Início: chamadas não feitas */
+.sem-ch-lista { list-style: none; padding: 0; margin: 8px 0 10px; display: grid; gap: 6px; }
+.sem-ch-lista li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border: 1.5px solid var(--borda); border-radius: 12px; padding: 6px 10px 6px 14px; }
+.sem-ch-lista li > span { display: flex; gap: 6px; }
+
+/* Relatório: 4 opções */
+.segmento.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 380px) { .segmento.quatro span { font-size: 14px; padding: 0 2px; } }

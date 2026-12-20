@@ -34,3 +34,18 @@ test("lista de alunos: aceita linha, vírgula, ponto e vírgula e numeração", 
   assert.deepEqual(nomesDaLista("1. Ana Exemplo, 2. Bruno Teste; 3) Carla Modelo\n4- Daniel Ficticio\n\n5\tEva Teste\n12"),
     ["Ana Exemplo", "Bruno Teste", "Carla Modelo", "Daniel Ficticio", "Eva Teste"]);
 });
+
+import { diasSemChamada } from "../js/dados.js";
+test("diasSemChamada: dias úteis recentes sem chamada, sem fim de semana nem dia marcado", () => {
+  const e = { chamadas: { t: {
+    "2026-12-07": { r: { a: { p: true } } },          // seg: primeira chamada
+    "2026-12-08": { r: { a: { p: true } } },
+    "2026-12-09": { r: {}, semAula: true },           // marcado sem chamada
+    "2026-12-10": { r: { a: { p: false } } },         // aberto, ninguém presente: conta como não feito
+    "2026-12-15": { r: { a: { p: true } } },
+  } } };
+  // hoje = sex 18/12: 17, 16 (úteis sem chamada), 14, 11, 10 sem; 12-13 fim de semana; 09 marcado; antes de 07 não conta
+  assert.deepEqual(diasSemChamada(e, "t", "2026-12-18"), ["2026-12-17", "2026-12-16", "2026-12-14", "2026-12-11", "2026-12-10"]);
+  assert.deepEqual(diasSemChamada({ chamadas: {} }, "t", "2026-12-18"), []);
+  assert.deepEqual(diasSemChamada(e, "t", "2026-12-18", 3), ["2026-12-17", "2026-12-16"]);
+});

@@ -2,7 +2,7 @@
 // Todo texto digitado (nomes, observações) passa pelo esc() antes de virar HTML,
 // assim um nome com "<" não quebra a página.
 
-import { chamadaDe, diasComChamada, fimDeSemana, teveChamada, diasComPendentes } from "./dados.js";
+import { chamadaDe, diasComChamada, fimDeSemana, teveChamada, diasComPendentes, diasSemChamada } from "./dados.js";
 import { situacao, MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral, mensagemPronta, SEM_NOME } from "./textos.js";
 import { icone } from "./icones.js";
 import { resumoPeriodo, fichaAluno, sequencias, TIPOS_PERIODO } from "./resumo.js";
@@ -94,6 +94,22 @@ function calendario(E, t, dia, hoje, mes, op = {}) {
 
 export const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
+// Chamada ainda não feita: copiar as presenças (e, se quiser, as observações) de outro dia.
+function blocoCopiar(E, t, dia) {
+  const outros = diasComChamada(E, t.id).filter((d) => d !== dia).slice(0, 40);
+  if (!outros.length) return "";
+  const antes = outros.find((d) => d < dia) || outros[0];
+  const total = ativos(t).length;
+  const pres = (d) => t.alunos.filter((a) => a.ativo !== false && E.chamadas[t.id][d].r[a.id]?.p).length;
+  return `<details class="copiar-ch"><summary>${icone("copiar")} Copiar a chamada de outro dia</summary>
+    <label for="copiaDe">Copiar de</label>
+    <select id="copiaDe">${outros.map((d) => `<option value="${d}"${d === antes ? " selected" : ""}>${maiuscula(diaSemana(d)).slice(0, 3)}, ${dataBR(d).slice(0, 5)} · ${pres(d)} de ${total} presentes</option>`).join("")}</select>
+    <label class="ck linha-ck" for="copiaObs"><input type="checkbox" id="copiaObs"><span>Incluir observações</span></label>
+    <button class="botao claro" data-acao="copiarChamada">${icone("copiar")} Copiar para ${dataBR(dia).slice(0, 5)}</button>
+    <p class="dica">Copia quem estava presente. Depois, ajuste o que for diferente.</p>
+  </details>`;
+}
+
 export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = false) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
@@ -152,6 +168,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
       ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">Não teve chamada</button>`}
     </div>
+    ${teveChamada(c) && !soAutomatica(c) ? "" : blocoCopiar(E, t, dia)}
     ${rs.presentes ? "" : `<p class="dica">Marque <b>Presente</b> nos alunos que vieram. O campo de observação aparece abaixo do nome.</p>`}
     ${lista.length >= 6 ? `<div class="busca">
       <label for="busca" class="oculto">Procurar aluno</label>
@@ -165,7 +182,8 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = fal
 
 // ---------- Histórico de chamadas ----------
 // Todos os dias com chamada (e os marcados "sem chamada"), do mais novo ao mais antigo, por mês.
-// Filtros (f): dia (abre só aquele dia), aluno (só os dias dele), mes (do calendário), tipo (faltas/observações).
+// Filtros (f): dia (abre só aquele dia), aluno (só os dias dele), obs (uma observação, ou "__falta"),
+// obsPer ("mes" do calendário ou "tudo"), mes (do calendário), tipo (faltas/observações do aluno).
 export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f = {}) {
   const hoje = f.hoje;
   const dias = E.chamadas[t.id] || {};
@@ -177,6 +195,15 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f
   const alunoF = f.aluno ? t.alunos.find((a) => a.id === f.aluno) : null;
   // situação do aluno filtrado num dia (null se ele não estava na turma nesse dia)
   const sitDe = (d) => (alunoF && teveChamada(dias[d]) && dias[d].r?.[alunoF.id] ? situacao(efetivos(E, dias[d].r)[alunoF.id]) : null);
+  const obsF = f.obs || "";
+  const rotObs = obsF === "__falta" ? "Faltas" : obsF;
+  const casa = (s) => !obsF || (obsF === "__falta" ? s.tipo === "falta" : s.tipo === "obs" && s.obs === obsF);
+  // quem "casa" com a observação filtrada num dia (só alunos que estavam na turma nesse dia)
+  const quemCasa = (d) => {
+    if (!teveChamada(dias[d])) return [];
+    const regs = efetivos(E, dias[d].r);
+    return t.alunos.filter((a) => dias[d].r[a.id] && casa(situacao(regs[a.id]))).map((a) => ({ a, s: situacao(regs[a.id]) }));
+  };
   const umDia = (d) => {
     const c = dias[d];
     if (!teveChamada(c)) return `<li class="hist-dia sem"><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">Sem chamada</span></span>
@@ -207,13 +234,21 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f
 
   // ----- filtros: aluno + calendário -----
   const alunosSel = t.alunos.filter((a) => a.ativo !== false || lista.some((d) => dias[d].r?.[a.id])).sort(porNome);
-  const marca = (iso) => { const s = sitDe(iso); return !s ? "" : s.tipo === "falta" ? "al-falta" : s.tipo === "obs" ? "al-obs" : ""; };
+  const marca = (iso) => {
+    if (!alunoF) return obsF && quemCasa(iso).length ? (obsF === "__falta" ? "al-falta" : "al-obs") : "";
+    const s = sitDe(iso);
+    return !s || !casa(s) ? "" : s.tipo === "falta" ? "al-falta" : s.tipo === "obs" ? "al-obs" : "";
+  };
+  const obsOpc = [["__falta", "Faltas"], ...E.obs.map((o) => [o, o])];
   const mesCal = f.mes || (f.dia || hoje).slice(0, 7);
   const filtros = lista.length ? `<div class="hist-filtros">
       <label for="histAluno">Aluno</label>
       <select id="histAluno"><option value="">Todos os alunos</option>${alunosSel.map((a) => `<option value="${a.id}"${a.id === f.aluno ? " selected" : ""}>${esc(a.nome)}${a.ativo === false ? " (saiu da turma)" : ""}</option>`).join("")}</select>
+      <label for="histObs">Observação</label>
+      <select id="histObs"><option value="">Todas</option>${obsOpc.map(([v, r]) => `<option value="${esc(v)}"${v === obsF ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>
       ${calendario(E, t, f.dia || "", hoje, mesCal, { acao: "histDia", acaoMes: "histCalMes", marca, classe: "hist-cal",
-        dica: alunoF ? "Vermelho: faltou. Ponto: observação. Azul: presente. Toque em um dia para ver a chamada." : "Azul: dia com chamada. Toque em um dia para ver a chamada." })}
+        dica: alunoF ? `Vermelho: faltou. Ponto: ${obsF && obsF !== "__falta" ? esc(obsF.toLowerCase()) : "observação"}. Toque em um dia para ver a chamada.`
+          : obsF ? `Marcados: dias com ${esc(rotObs.toLowerCase())}. Toque em um dia para ver a chamada.` : "Azul: dia com chamada. Toque em um dia para ver a chamada." })}
     </div>` : "";
 
   // ----- resultado -----
@@ -230,16 +265,35 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f
     const nF = regs.filter((x) => x.s.tipo === "falta").length;
     const nO = regs.filter((x) => x.s.tipo === "obs").length;
     const tipo = f.tipo || "marcas";
-    const vis = regs.filter((x) => tipo === "todos" || (tipo === "marcas" ? x.s.tipo !== "ok" : x.s.tipo === tipo));
+    const vis = regs.filter((x) => (obsF ? casa(x.s) : tipo === "todos" || (tipo === "marcas" ? x.s.tipo !== "ok" : x.s.tipo === tipo)));
     const OPC = [["marcas", "Faltas e observações"], ["falta", `Faltas (${nF})`], ["obs", `Observações (${nO})`], ["todos", "Todos os dias"]];
     const porMes = [...new Set(vis.map((x) => x.d.slice(0, 7)))];
     corpo = `<div class="hist-mes"><h2>${esc(alunoF.nome)}</h2><a class="chip" href="#aluno-${alunoF.id}">Ficha completa</a></div>
       <p class="dica">${regs.length} chamada${regs.length === 1 ? "" : "s"} · ${nF} falta${nF === 1 ? "" : "s"} · ${nO} observaç${nO === 1 ? "ão" : "ões"}</p>
-      <div class="linha-chips hist-tipos" role="group" aria-label="Mostrar">${OPC.map(([k, r]) => `<button class="chip" data-acao="histTipo" data-tipo="${k}" aria-pressed="${k === tipo}">${r}</button>`).join("")}</div>
+      ${obsF ? `<p class="dica">Mostrando: <b>${esc(rotObs)}</b> (${vis.length}). <button class="link" data-acao="histObsLimpar">Mostrar tudo</button></p>`
+        : `<div class="linha-chips hist-tipos" role="group" aria-label="Mostrar">${OPC.map(([k, r]) => `<button class="chip" data-acao="histTipo" data-tipo="${k}" aria-pressed="${k === tipo}">${r}</button>`).join("")}</div>`}
       ${vis.length ? porMes.map((m) => `<h3 class="hist-al-mes">${nomeMes(m)}</h3><ul class="hist-al">${vis.filter((x) => x.d.startsWith(m)).map(({ d, s }) => `<li class="${s.tipo}"><button data-acao="histDia" data-dia="${d}">
           <b>${maiuscula(diaSemana(d)).slice(0, 3)}, ${dataBR(d).slice(0, 5)}</b>
           <span>${s.tipo === "falta" ? "Faltou" : s.tipo === "obs" ? `${esc(s.obs)}${s.nota ? ` (${esc(s.nota)})` : ""}` : "Presente"}</span></button></li>`).join("")}</ul>`).join("")
-        : `<p class="vazio">${tipo === "falta" ? "Nenhuma falta." : tipo === "obs" ? "Nenhuma observação." : tipo === "marcas" ? "Nenhuma falta ou observação." : "Nenhuma chamada."}</p>`}`;
+        : `<p class="vazio">${obsF ? `Nenhum registro de "${esc(rotObs)}".` : tipo === "falta" ? "Nenhuma falta." : tipo === "obs" ? "Nenhuma observação." : tipo === "marcas" ? "Nenhuma falta ou observação." : "Nenhuma chamada."}</p>`}`;
+  } else if (obsF) {
+    const tudo = f.obsPer === "tudo";
+    const noPer = lista.filter((d) => tudo || d.startsWith(mesCal));
+    const porAluno = new Map();
+    for (const d of noPer) for (const { a, s } of quemCasa(d)) {
+      if (!porAluno.has(a.id)) porAluno.set(a.id, { a, dias: [] });
+      porAluno.get(a.id).dias.push({ d, s });
+    }
+    const ranking = [...porAluno.values()].sort((x, y) => y.dias.length - x.dias.length || porNome(x.a, y.a));
+    const total = ranking.reduce((n, x) => n + x.dias.length, 0);
+    corpo = `<div class="hist-mes"><h2>${esc(rotObs)}</h2></div>
+      <div class="linha-chips hist-tipos" role="group" aria-label="Período">
+        <button class="chip" data-acao="histObsPer" data-per="mes" aria-pressed="${!tudo}">${nomeMes(mesCal)}</button>
+        <button class="chip" data-acao="histObsPer" data-per="tudo" aria-pressed="${tudo}">Todo o histórico</button></div>
+      <p class="dica">${total ? `${total} registro${total === 1 ? "" : "s"} · ${ranking.length} aluno${ranking.length === 1 ? "" : "s"}. Toque no nome para ver os dias.` : ""}</p>
+      ${ranking.length ? `<ul class="hist-al">${ranking.map(({ a, dias: ds }) => `<li class="${obsF === "__falta" ? "falta" : "obs"}"><button data-acao="histVerAluno" data-id="${a.id}">
+          <b>${esc(a.nome)}</b><span>${ds.length}× · ${ds.slice(0, 6).map((x) => dataBR(x.d).slice(0, 5)).join(", ")}${ds.length > 6 ? "…" : ""}</span></button></li>`).join("")}</ul>`
+        : `<p class="vazio">Nenhum registro de "${esc(rotObs)}" ${tudo ? "no histórico" : `em ${nomeMes(mesCal).toLowerCase()}`}.</p>`}`;
   } else {
     corpo = visiveis.map((m) => {
       const doMes = lista.filter((d) => d.startsWith(m));
@@ -253,7 +307,7 @@ export function telaHistorico(E, t, abertosHist = new Set(), mesesMostrar = 2, f
   <section class="folha historico">
     <div class="topo-hist"><a class="chip" href="#chamada">${icone("esq")} Chamada</a></div>
     <h1>Histórico de chamadas</h1>
-    <p class="dica">Turma ${esc(t.nome)}. Filtre por aluno ou toque em um dia do calendário.</p>
+    <p class="dica">Turma ${esc(t.nome)}. Filtre por aluno ou observação, ou toque em um dia do calendário.</p>
     ${filtros}
     <div class="hist-resultado">${corpo}</div>
   </section>`;
@@ -618,6 +672,7 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
       <button class="chip" data-acao="semChamada" data-dia="${hoje}">Hoje não teve chamada</button>`}
     ${nOutros ? `<a class="lembrete-msgs" href="#mensagens" data-acao="verPendentes">${icone("copiar")} <span>${nOutros} mensage${nOutros === 1 ? "m" : "ns"} de ${outrosDias.length === 1 ? "um dia anterior" : `${outrosDias.length} dias anteriores`} não enviada${nOutros === 1 ? "" : "s"}. <b>Ver</b></span></a>` : ""}
   </section>
+  ${lista.length ? blocoSemChamada(E, t, hoje) : ""}
   ${blocoAvisos(E, t, lista, hoje)}
 
   <section class="folha estat">
@@ -655,6 +710,23 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   ${blocoRelatorio(E, t, p, rel)}`;
 }
 
+// ---------- Lembrete: dias úteis recentes sem chamada ----------
+function blocoSemChamada(E, t, hoje) {
+  const dias = diasSemChamada(E, t.id, hoje);
+  if (!dias.length) return "";
+  const mostra = dias.slice(0, 6);
+  return `
+  <section class="folha avisos sem-ch">
+    <h2>Chamadas não feitas</h2>
+    <p class="dica">${dias.length === 1 ? "Um dia útil recente sem chamada" : `${dias.length} dias úteis recentes sem chamada`}. Faça a chamada ou marque como dia sem chamada (feriado, passeio, falta da professora).</p>
+    <ul class="sem-ch-lista">${mostra.map((d) => `<li><b>${maiuscula(diaSemana(d)).slice(0, 3)}, ${dataBR(d).slice(0, 5)}</b>
+      <span><button class="chip" data-acao="abrirChamada" data-dia="${d}">${icone("editar")} Fazer</button>
+      <button class="chip" data-acao="semChamada" data-dia="${d}">Sem chamada</button></span></li>`).join("")}</ul>
+    ${dias.length > mostra.length ? `<p class="dica">E mais ${dias.length - mostra.length} dia${dias.length - mostra.length === 1 ? "" : "s"}.</p>` : ""}
+    ${dias.length > 1 ? `<button class="chip" data-acao="semChamadaVarios" data-dias="${dias.join(",")}">Marcar os ${dias.length} como sem chamada</button>` : ""}
+  </section>`;
+}
+
 // ---------- Avisos: sequências sem dever / faltando ----------
 function blocoAvisos(E, t, lista, hoje) {
   const v = sequencias(E.chamadas[t.id], lista, hoje, Number(E.aj.avisoSeguidas) || 0, (regs) => efetivos(E, regs));
@@ -675,13 +747,13 @@ function blocoRelatorio(E, t, p, rel) {
   <section class="folha relatorio">
     <h2>Baixar relatório</h2>
     <p class="dica">Período: <b>${esc(p.rotulo)}</b> (o mesmo das estatísticas acima).</p>
-    <div class="segmento" role="radiogroup" aria-label="Relatório de">
-      ${op("turma", "Turma")}${op("aluno", "Aluno")}${op("geral", "Geral")}
+    <div class="segmento quatro" role="radiogroup" aria-label="Relatório de">
+      ${op("turma", "Turma")}${op("aluno", "Aluno")}${op("fichas", "Fichas")}${op("geral", "Geral")}
     </div>
     ${rel.alcance === "aluno" ? `
     <label for="relAluno">Aluno</label>
     <select id="relAluno"><option value="">Escolha o aluno</option>${alunos.map((a) => `<option value="${a.id}"${rel.aluno === a.id ? " selected" : ""}>${esc(a.nome)}${a.ativo === false ? " (saiu)" : ""}</option>`).join("")}</select>` : ""}
-    <p class="dica">${rel.alcance === "geral" ? `Todas as turmas (${E.turmas.length}), com quadro comparativo.` : rel.alcance === "aluno" ? "Resumo do aluno e registro de cada dia, com observações." : `Resumo de ${esc(t.nome)} por mês, observações e tabela com todos os alunos.`}</p>
+    <p class="dica">${rel.alcance === "geral" ? `Todas as turmas (${E.turmas.length}), com quadro comparativo.` : rel.alcance === "fichas" ? `Para o conselho de classe: uma folha por aluno de ${esc(t.nome)}, com presença, dever, faltas, observações e espaço para anotações.` : rel.alcance === "aluno" ? "Resumo do aluno e registro de cada dia, com observações." : `Resumo de ${esc(t.nome)} por mês, observações e tabela com todos os alunos.`}</p>
     <div class="atalhos"><button class="botao" data-acao="baixarRelatorio">${icone("baixar")} Baixar relatório</button></div>
     <p class="dica">O relatório abre no navegador, com opção de imprimir ou salvar em PDF.</p>
   </section>`;
@@ -720,7 +792,7 @@ export function telaAluno(E, t, aluno, p) {
     ${barra("Faltas", f.faltas)}
     <h3>Registros</h3>
     ${regs.length ? `<div class="registros">${regs.map((x) => `<div class="reg"><b>${dataBR(x.data).slice(0, 5)}</b><span>${x.s.tipo === "falta" ? "Faltou" : esc(x.s.obs)}${x.nota ? `<small>${esc(x.nota)}</small>` : ""}</span></div>`).join("")}</div>` : `<p class="dica">Nenhuma observação nem falta neste período.</p>`}
-    <div class="atalhos"><button class="botao" data-acao="copiarFicha" data-id="${aluno.id}">${icone("copiar")} Copiar resumo do aluno</button><button class="botao claro" data-acao="baixarRelatorio" data-alcance="aluno" data-id="${aluno.id}">${icone("baixar")} Baixar relatório</button></div>
+    <div class="atalhos"><button class="botao claro" data-acao="histDoAluno" data-id="${aluno.id}">${icone("historico")} Histórico deste aluno</button><button class="botao" data-acao="copiarFicha" data-id="${aluno.id}">${icone("copiar")} Copiar resumo do aluno</button><button class="botao claro" data-acao="baixarRelatorio" data-alcance="aluno" data-id="${aluno.id}">${icone("baixar")} Baixar relatório</button></div>
     ` : `<p class="dica">Nenhuma chamada neste período.</p>`}
   </section>`;
 }
