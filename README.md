@@ -9,7 +9,7 @@ Chamada do dever de casa no celular ou tablet, com rascunho das mensagens para a
 2. **Chamada**: para cada aluno, as caixinhas *Presente* e *Não fez o dever* (quem está presente conta como fez; marca só quem não fez), e um menu de observações (*Não fez a lição de casa*, *Caderno incompleto*, outras que a professora cadastrar, ou *Outra (escrever)*).
 3. **Mensagens**: o app monta um rascunho para cada aluno com observação. A professora pode editar, depois toca em *Copiar* (ou *Enviar*, no celular) e cola no ClassApp. Embaixo fica a mensagem geral do dia, para a direção.
 
-Também dá para ter várias turmas e rever chamadas de outros dias. Em **Ajustes** (engrenagem no topo) ficam a assinatura, como a chamada começa, as colunas, o mês de início do ano letivo, as observações, os textos das mensagens, tema, tamanho da letra e a cópia de segurança.
+Também dá para ter várias turmas, rever chamadas de outros dias pelo calendário e procurar aluno pelo nome na chamada. O Início avisa quem está há várias aulas seguidas sem fazer o dever ou faltando, e cada observação pode ter seu próprio fim de mensagem. Em **Ajustes** (engrenagem no topo) ficam a assinatura, como a chamada começa, as colunas, o mês de início do ano letivo, as observações, os textos das mensagens, tema, tamanho da letra e a cópia de segurança.
 
 ## Privacidade
 
