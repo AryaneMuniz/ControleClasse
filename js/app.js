@@ -4,8 +4,8 @@
 // (#provas..., ou um link de prova/resposta/aprovação), quem desenha é o provas/app.js.
 // Cada área só reage aos toques da sua própria tela (body[data-area]).
 
-import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes } from "./dados.js";
-import { semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
+import { carregar, salvar, vazio, hojeISO, novoId, chamadaDe, normalizar, padroesAjustes, fimDeSemana, teveChamada } from "./dados.js";
+import { soAutomatica, semAcento, telaConfig, telaInicio, telaAluno, telaChamada, telaMensagens, telaTurma, telaAjustes, previaFamilia, efetivos, esc } from "./telas.js";
 import { periodo, moverPeriodo, fichaAluno, textoFicha } from "./resumo.js";
 import { relatorio } from "./relatorio.js";
 import { pedirPermanencia, salvarCopia } from "./copia.js";
@@ -23,6 +23,9 @@ let busca = "";  // filtro de nome na Chamada
 let calMes = null; // calendário aberto na Chamada (AAAA-MM) ou fechado (null)
 let rel = { alcance: "turma", aluno: "" }; // escolha do bloco "Baixar relatório"
 let mp = { modelo: "", para: "turma" };
+const fdsOk = new Set();                    // fins de semana em que a professora quis fazer chamada
+const abertosDias = new Set();              // dias anteriores abertos em "Ficaram sem mandar"
+const diaDo = (el) => el.closest("[data-dia]")?.dataset.dia || dia;   // cartão de outro dia ou o dia da tela
 const abertos = new Set();                  // partes dos Ajustes abertas     // Mensagem pronta escolhida em Mensagens
 const per = () => periodo(E.aj.periodo, perRef, Number(E.aj.inicioLetivo) || 2, perOutro);
 
@@ -60,8 +63,8 @@ function desenhar() {
     tela === "config" ? telaConfig(E) :
     tela === "inicio" ? telaInicio(E, t, hoje, per(), rel) :
     tela === "aluno" ? (() => { const al = t.alunos.find((x) => x.id === location.hash.slice(7)); return al ? telaAluno(E, t, al, per()) : telaInicio(E, t, hoje, per()); })() :
-    tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca) :
-    tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp) :
+    tela === "chamada" ? telaChamada(E, t, dia, hoje, calMes, busca, fdsOk.has(dia)) :
+    tela === "mensagens" ? telaMensagens(E, t, dia, hoje, mp, abertosDias) :
     tela === "ajustes" ? telaAjustes(E, abertos) :
     telaTurma(E, t);
   document.querySelectorAll(".msg textarea, .geral textarea, .pronta textarea, .modelo textarea").forEach(crescer);
@@ -71,8 +74,9 @@ function desenhar() {
 // Ajustes: a chamada de HOJE pode já começar com todos presentes (e com dever feito).
 function preencherInicio(t, hoje) {
   if (dia !== hoje || E.aj.inicio === "branco") return;
+  if (fimDeSemana(dia) && !fdsOk.has(dia)) return;          // fim de semana: não começa sozinha
   const c = chamadaDe(E, t.id, dia);
-  if (c.iniciada || Object.keys(c.r).length) return;
+  if (c.semAula || c.iniciada || Object.keys(c.r).length) return;
   for (const a of t.alunos) if (a.ativo !== false) c.r[a.id] = { p: true, f: true, o: "", n: "" };
   c.iniciada = true;
   guardar();
@@ -176,12 +180,32 @@ const acoes = {
     guardar(); desenhar();
   },
   fechar() { location.hash = "#mensagens"; scrollTo(0, 0); },
+  // "Hoje não teve chamada" (feriado, passeio...): o dia fica de fora das estatísticas e das mensagens.
+  semChamada(b) {
+    const d = b.dataset.dia || dia;
+    const c = chamadaDe(E, turma().id, d);
+    if (teveChamada(c) && !soAutomatica(c)) return;
+    c.semAula = true; c.r = {}; delete c.iniciada;
+    guardar(); desenhar();
+    avisar(d === hojeISO() ? "Marcado: hoje não teve chamada." : "Marcado: neste dia não teve chamada.");
+  },
+  desfazerSemChamada(b) { delete chamadaDe(E, turma().id, b.dataset.dia || dia).semAula; guardar(); desenhar(); },
+  fdsMesmoAssim() { fdsOk.add(dia); desenhar(); },
+  verPendentes() { dia = hojeISO(); },
+  async apagarMsgsDia(b) {
+    const d = b.dataset.dia;
+    const [, m, dd] = d.split("-");
+    if (!(await confirmar(`Apagar as mensagens de ${dd}/${m} que ficaram sem mandar? A chamada desse dia continua guardada.`, "Apagar"))) return;
+    chamadaDe(E, turma().id, d).mApagadas = true;
+    abertosDias.delete(d);
+    guardar(); desenhar(); avisar("Mensagens desse dia apagadas.");
+  },
   copiar(b) { copiar(document.getElementById(b.dataset.alvo).value); },
   compartilhar(b) {
     navigator.share({ text: document.getElementById(b.dataset.alvo).value }).catch(() => {});
   },
   refazer(b) {
-    const m = chamadaDe(E, turma().id, dia).m[b.dataset.id];
+    const m = chamadaDe(E, turma().id, diaDo(b)).m[b.dataset.id];
     if (m) delete m.t;
     guardar(); desenhar();
   },
@@ -305,6 +329,7 @@ app.addEventListener("click", (e) => {
 app.addEventListener("toggle", (e) => {
   const d = e.target;
   if (d.dataset?.secao) d.open ? abertos.add(d.dataset.secao) : abertos.delete(d.dataset.secao);
+  if (d.dataset?.dpend) d.open ? abertosDias.add(d.dataset.dpend) : abertosDias.delete(d.dataset.dpend);
 }, true);
 
 // Caixinhas e menus: muda o registro e redesenha (para atualizar o placar).
@@ -333,7 +358,7 @@ app.addEventListener("change", (e) => {
     guardar(); aplicarAparencia(); return;
   }
   if (el.dataset.env) {
-    const c = chamadaDe(E, turma().id, dia);
+    const c = chamadaDe(E, turma().id, diaDo(el));
     (c.m[el.dataset.env] ??= {}).env = el.checked;
     guardar(); desenhar(); return;
   }
@@ -379,7 +404,7 @@ app.addEventListener("input", (e) => {
     return;
   }
   if (el.dataset.campo === "n") reg(el.closest(".linha").dataset.id).n = el.value;
-  else if (el.dataset.msg) { (c().m[el.dataset.msg] ??= {}).t = el.value; crescer(el); }
+  else if (el.dataset.msg) { (chamadaDe(E, turma().id, diaDo(el)).m[el.dataset.msg] ??= {}).t = el.value; crescer(el); }
   else if (el.id === "geral") { c().g = el.value; crescer(el); }
   else if (el.dataset.aluno) turma().alunos.find((a) => a.id === el.dataset.aluno).nome = el.value;
   else if (el.dataset.obs) E.obs[Number(el.dataset.obs)] = el.value;

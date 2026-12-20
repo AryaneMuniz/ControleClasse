@@ -405,3 +405,24 @@ td a { color: var(--azul); font-weight: 700; }
 .secao[open] > summary::after { transform: rotate(-135deg); margin-top: 6px; }
 .secao[open] > summary { margin-bottom: 10px; }
 .folha.secao { padding-top: 14px; padding-bottom: 14px; }
+
+/* Dia sem chamada (fim de semana ou marcado pela professora) */
+.sem-chamada { text-align: center; padding: 18px 8px 6px; display: grid; gap: 8px; justify-items: center; }
+.sem-chamada h2 { margin: 0; }
+.chamada-livre { font-size: 18px; font-weight: 700; color: var(--apagado); margin: 6px 0; }
+.hoje .chip[data-acao=semChamada], .hoje .chip[data-acao=desfazerSemChamada] { margin-top: 10px; }
+.cal-grade button.sem-aula { opacity: .4; text-decoration: line-through; }
+
+/* Início: mensagens de dias anteriores que ficaram sem mandar */
+.lembrete-msgs { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--campo); color: inherit; text-decoration: none; }
+.lembrete-msgs .ic { flex: none; margin-top: 2px; color: var(--margem); }
+.lembrete-msgs b { color: var(--azul); }
+
+/* Mensagens: cada dia anterior abre e fecha */
+.pendentes .dia-pend { border: 1.5px solid var(--borda); border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+.pendentes .dia-pend > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.pendentes .dia-pend > summary::-webkit-details-marker { display: none; }
+.pendentes .dia-pend > summary::after { content: ""; width: 9px; height: 9px; border-right: 2.5px solid var(--azul); border-bottom: 2.5px solid var(--azul); transform: rotate(45deg); margin: -5px 4px 0 0; transition: transform .15s; flex: none; }
+.pendentes .dia-pend[open] > summary::after { transform: rotate(-135deg); margin-top: 5px; }
+.pendentes .dia-pend > .acoes { margin-top: 10px; }
+.perigo-texto { color: var(--margem) !important; }

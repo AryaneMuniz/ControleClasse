@@ -2,11 +2,12 @@
 // Todo texto digitado (nomes, observações) passa pelo esc() antes de virar HTML,
 // assim um nome com "<" não quebra a página.
 
-import { chamadaDe, diasComChamada } from "./dados.js";
+import { chamadaDe, diasComChamada, fimDeSemana, teveChamada, diasComPendentes } from "./dados.js";
 import { MODELO_PADRAO, OUTRA, OBS_FIXAS, dataBR, diaSemana, resumo, paraMandar, mensagemAluno, mensagemGeral, mensagemPronta, SEM_NOME } from "./textos.js";
 import { icone } from "./icones.js";
 import { resumoPeriodo, fichaAluno, sequencias, TIPOS_PERIODO } from "./resumo.js";
 
+const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Sempre em ordem alfabética (ignora acento e maiúscula: "Ágata" fica junto de "Ana").
@@ -70,7 +71,8 @@ function calendario(E, t, dia, hoje, mes) {
   for (let i = 0; i < primeiro; i++) casas.push(`<span></span>`);
   for (let d = 1; d <= total; d++) {
     const iso = `${mes}-${String(d).padStart(2, "0")}`;
-    const cls = [feitos.has(iso) && "feito", iso === dia && "atual", iso === hoje && "hoje"].filter(Boolean).join(" ");
+    const sem = E.chamadas[t.id]?.[iso]?.semAula;
+    const cls = [feitos.has(iso) && "feito", !feitos.has(iso) && (sem || fimDeSemana(iso)) && "sem-aula", iso === dia && "atual", iso === hoje && "hoje"].filter(Boolean).join(" ");
     casas.push(iso > hoje ? `<span class="futuro">${d}</span>`
       : `<button class="${cls}" data-acao="irDia" data-dia="${iso}" aria-label="${dataBR(iso)}${feitos.has(iso) ? ", tem chamada" : ""}">${d}</button>`);
   }
@@ -83,13 +85,13 @@ function calendario(E, t, dia, hoje, mes) {
         <button class="icone-cal" data-acao="calMes" data-n="1" aria-label="Próximo mês"${mes >= hoje.slice(0, 7) ? " disabled" : ""}>${icone("dir")}</button>
       </div>
       <div class="cal-grade">${["D", "S", "T", "Q", "Q", "S", "S"].map((x) => `<span class="cal-sem">${x}</span>`).join("")}${casas.join("")}</div>
-      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Os dias em azul têm chamada; toque em um dia para abrir.</p>
+      <p class="dica">${noMes} chamada${noMes === 1 ? "" : "s"} neste mês. Os dias em azul têm chamada; os apagados são fim de semana ou dia sem chamada. Toque em um dia para abrir.</p>
     </div>`;
 }
 
 export const semAcento = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
+export function telaChamada(E, t, dia, hoje, cal = null, busca = "", fdsOk = false) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
   const anteriores = diasComChamada(E, t.id).filter((d) => d !== dia).slice(0, 5);
@@ -105,6 +107,16 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
     ${cal ? calendario(E, t, dia, hoje, cal) : ""}`;
 
   if (!lista.length) return `<section class="folha">${topo}<div class="vazio"><h2>A turma ${esc(t.nome)} ainda não tem alunos</h2><a class="botao" href="#turma">Adicionar alunos</a></div></section>`;
+  // Dia sem chamada: marcado pela professora, ou fim de semana (dá para fazer mesmo assim).
+  const ehHoje = dia === hoje;
+  if (!teveChamada(c) && c.semAula) return `<section class="folha">${topo}<div class="sem-chamada">
+    <h2>${ehHoje ? "Hoje não teve chamada" : "Neste dia não teve chamada"}</h2>
+    <p class="dica">Este dia não entra nas estatísticas nem nas mensagens.</p>
+    <button class="botao claro" data-acao="desfazerSemChamada">${icone("refazer")} Desfazer (teve chamada)</button></div></section>`;
+  if (!teveChamada(c) && fimDeSemana(dia) && !fdsOk) return `<section class="folha">${topo}<div class="sem-chamada">
+    <h2>${maiuscula(diaSemana(dia))}: não tem chamada</h2>
+    <p class="dica">Fim de semana fica sem chamada automaticamente.</p>
+    <button class="botao claro" data-acao="fdsMesmoAssim">Fazer chamada mesmo assim</button></div></section>`;
 
   const regs = efetivos(E, c.r);
   const rs = resumo(lista, regs);
@@ -135,6 +147,7 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
     </div>
     <div class="atalhos">
       <button class="chip" data-acao="todosPresentes">${icone("check")} Todos presentes</button>
+      ${teveChamada(c) && !soAutomatica(c) ? "" : `<button class="chip" data-acao="semChamada">${ehHoje ? "Hoje não teve chamada" : "Não teve chamada neste dia"}</button>`}
     </div>
     ${lista.length >= 6 ? `<div class="busca">
       <label for="busca" class="oculto">Procurar aluno</label>
@@ -147,31 +160,66 @@ export function telaChamada(E, t, dia, hoje, cal = null, busca = "") {
 }
 
 // ---------- Mensagens ----------
-export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" }) {
+// Mensagens de um dia: o que falta mandar (para o aviso de dias anteriores).
+export function pendentesDoDia(E, t, d) {
+  const c = E.chamadas[t.id]?.[d];
+  if (!c) return 0;
+  return paraMandar(ativos(t), efetivos(E, c.r), c.faltas).filter((x) => !c.m?.[x.aluno.id]?.env).length;
+}
+
+// Chamada que o app preencheu sozinho (todos presentes) e ninguém mexeu ainda.
+export const soAutomatica = (c) => !!c?.iniciada && Object.values(c.r || {}).every((r) => r.p && r.f && !r.o && !r.n);
+
+// Cartão de uma mensagem para a família. "outro" = de um dia anterior (ids com a data).
+function cartaoMsg(E, d, hoje, c, { aluno, s }, outro = false) {
+  const m = c.m[aluno.id] || {};
+  const texto = m.t ?? mensagemAluno({ nome: aluno.nome, data: d, hoje, s, assinatura: E.professora, modelo: E.aj.familia });
+  const rotulo = s.tipo === "falta" ? "Faltou" : s.obs;
+  const k = outro ? `${d}-${aluno.id}` : aluno.id;
+  return `
+    <article class="msg${m.env ? " enviada" : ""}" data-id="${aluno.id}"${outro ? ` data-dia="${d}"` : ""}>
+      <header><h3>${esc(aluno.nome)}</h3><span class="etiqueta${s.tipo === "falta" ? " falta" : ""}">${esc(rotulo)}</span></header>
+      <label for="msg-${k}" class="oculto">Mensagem para a família de ${esc(aluno.nome)}</label>
+      <textarea id="msg-${k}" data-msg="${aluno.id}" rows="7">${esc(texto)}</textarea>
+      <div class="acoes">
+        <button class="botao" data-acao="copiar" data-alvo="msg-${k}">${icone("copiar")} Copiar</button>
+        <button class="botao claro so-compartilhar" data-acao="compartilhar" data-alvo="msg-${k}">${icone("compartilhar")} Enviar</button>
+        ${m.t != null ? `<button class="botao claro" data-acao="refazer" data-id="${aluno.id}">${icone("refazer")} Refazer texto</button>` : ""}
+        <label class="ck fim" for="env-${k}"><input type="checkbox" id="env-${k}" data-env="${aluno.id}"${m.env ? " checked" : ""}><span>Já mandei</span></label>
+      </div>
+    </article>`;
+}
+
+// Dias anteriores com mensagens sem mandar: cada dia abre e fecha, com a opção de apagar.
+function blocoPendentes(E, t, dia, hoje, abertosDias) {
+  const dias = diasComPendentes(E, t, dia, hoje, (d) => pendentesDoDia(E, t, d));
+  if (!dias.length) return "";
+  const lista = ativos(t);
+  return `
+  <section class="folha pendentes">
+    <h2>Ficaram sem mandar</h2>
+    <p class="dica">Mensagens de outros dias que você ainda não marcou como mandadas. Abra o dia para mandar, ou apague as daquele dia se não for mais mandar.</p>
+    ${dias.map(({ dia: d, pendentes }) => {
+      const c = E.chamadas[t.id][d];
+      const envios = paraMandar(lista, efetivos(E, c.r), c.faltas).filter((x) => !c.m?.[x.aluno.id]?.env);
+      return `<details class="dia-pend" data-dpend="${d}"${abertosDias.has(d) ? " open" : ""}>
+        <summary><span><b>${maiuscula(diaSemana(d))}, ${dataBR(d).slice(0, 5)}</b> <span class="dica">${pendentes} sem mandar</span></span></summary>
+        <div class="msgs">${envios.map((x) => cartaoMsg(E, d, hoje, c, x, true)).join("")}</div>
+        <div class="acoes"><button class="botao claro perigo-texto" data-acao="apagarMsgsDia" data-dia="${d}">${icone("lixo")} Apagar as mensagens deste dia</button></div>
+      </details>`;
+    }).join("")}
+  </section>`;
+}
+
+export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" }, abertosDias = new Set()) {
   const c = chamadaDe(E, t.id, dia);
   const lista = ativos(t);
   const regs = efetivos(E, c.r);
-  const envios = paraMandar(lista, regs, c.faltas);
+  const envios = c.mApagadas ? [] : paraMandar(lista, regs, c.faltas);
   const feitas = envios.filter((x) => c.m[x.aluno.id]?.env).length;
   const assinatura = E.professora;
 
-  const cards = envios.map(({ aluno, s }) => {
-    const m = c.m[aluno.id] || {};
-    const texto = m.t ?? mensagemAluno({ nome: aluno.nome, data: dia, hoje, s, assinatura, modelo: E.aj.familia });
-    const rotulo = s.tipo === "falta" ? "Faltou" : s.obs;
-    return `
-    <article class="msg${m.env ? " enviada" : ""}" data-id="${aluno.id}">
-      <header><h3>${esc(aluno.nome)}</h3><span class="etiqueta${s.tipo === "falta" ? " falta" : ""}">${esc(rotulo)}</span></header>
-      <label for="msg-${aluno.id}" class="oculto">Mensagem para a família de ${esc(aluno.nome)}</label>
-      <textarea id="msg-${aluno.id}" data-msg="${aluno.id}" rows="7">${esc(texto)}</textarea>
-      <div class="acoes">
-        <button class="botao" data-acao="copiar" data-alvo="msg-${aluno.id}">${icone("copiar")} Copiar</button>
-        <button class="botao claro so-compartilhar" data-acao="compartilhar" data-alvo="msg-${aluno.id}">${icone("compartilhar")} Enviar</button>
-        ${m.t != null ? `<button class="botao claro" data-acao="refazer" data-id="${aluno.id}">${icone("refazer")} Refazer texto</button>` : ""}
-        <label class="ck fim" for="env-${aluno.id}"><input type="checkbox" id="env-${aluno.id}" data-env="${aluno.id}"${m.env ? " checked" : ""}><span>Já mandei</span></label>
-      </div>
-    </article>`;
-  }).join("");
+  const cards = envios.map((x) => cartaoMsg(E, dia, hoje, c, x)).join("");
 
   const geral = c.g ?? mensagemGeral({ turma: t.nome, data: dia, alunos: lista, regs, assinatura, modelo: E.aj.direcao });
 
@@ -179,11 +227,12 @@ export function telaMensagens(E, t, dia, hoje, mp = { modelo: "", para: "turma" 
   <section class="folha">
     <div class="titulo-msg">
       <h1>Mensagens de ${dataBR(dia).slice(0, 5)}</h1>
-      <p>${envios.length ? `${feitas} de ${envios.length} mandadas. Copie e cole no ClassApp, na conversa com a família.` : "Ninguém com observação nesse dia."}</p>
+      <p>${c.mApagadas ? "As mensagens deste dia foram apagadas." : !teveChamada(c) ? (c.semAula ? "Neste dia não teve chamada." : "A chamada deste dia ainda não foi feita.") : envios.length ? `${feitas} de ${envios.length} mandadas. Copie e cole no ClassApp, na conversa com a família.` : "Ninguém com observação nesse dia."}</p>
       <label class="ck" for="incluirFaltas"><input type="checkbox" id="incluirFaltas"${c.faltas ? " checked" : ""}><span>Avisar também quem faltou</span></label>
     </div>
     <div class="msgs">${cards}</div>
   </section>
+  ${blocoPendentes(E, t, dia, hoje, abertosDias)}
   ${blocoPronta(E, t, mp)}
   <section class="folha geral">
     <header><h2>Mensagem geral</h2><span class="etiqueta">Para a direção</span></header>
@@ -438,6 +487,8 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
   const rsHoje = resumo(lista, regsHoje);
   const envios = feita ? paraMandar(lista, regsHoje, c.faltas) : [];
   const faltamMandar = envios.filter((x) => !c.m[x.aluno.id]?.env).length;
+  const outrosDias = lista.length ? diasComPendentes(E, t, hoje, hoje, (d) => pendentesDoDia(E, t, d)) : [];
+  const nOutros = outrosDias.reduce((n, x) => n + x.pendentes, 0);
   const r = resumoPeriodo(E.chamadas[t.id], lista, p.de, p.ate, (regs) => efetivos(E, regs));
   const maxObs = r.porObs[0]?.[1] || 1;
   const tot = (x) => x.naoFez + x.incompleto + x.outras + x.faltas;
@@ -457,9 +508,14 @@ export function telaInicio(E, t, hoje, p, rel = { alcance: "turma", aluno: "" })
       <div class="atalhos">
         <a class="botao" href="#mensagens">${icone("copiar")} ${faltamMandar ? "Mandar mensagens" : "Ver mensagens"}</a>
         <a class="botao claro" href="#chamada">Ver a chamada</a>
-      </div>` : `
+      </div>` : c?.semAula ? `
+      <p class="chamada-livre">Hoje não teve chamada.</p>
+      <button class="chip" data-acao="desfazerSemChamada" data-dia="${hoje}">${icone("refazer")} Desfazer</button>` : fimDeSemana(hoje) ? `
+      <p class="chamada-livre">Hoje é ${diaSemana(hoje).toLowerCase()}: não tem chamada.</p>` : `
       <p class="chamada-pendente">A chamada de hoje ainda não foi feita.</p>
-      <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>`}
+      <a class="botao grande" href="#chamada">${icone("check")} Fazer a chamada de ${esc(t.nome)}</a>
+      <button class="chip" data-acao="semChamada" data-dia="${hoje}">Hoje não teve chamada</button>`}
+    ${nOutros ? `<a class="lembrete-msgs" href="#mensagens" data-acao="verPendentes">${icone("copiar")} <span>${nOutros} mensage${nOutros === 1 ? "m" : "ns"} de ${outrosDias.length === 1 ? "um dia anterior ficou" : `${outrosDias.length} dias anteriores ficaram`} sem mandar. <b>Ver</b></span></a>` : ""}
   </section>
   ${blocoAvisos(E, t, lista, hoje)}
 

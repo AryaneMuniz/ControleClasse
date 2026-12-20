@@ -98,6 +98,23 @@ export function chamadaDe(e, turmaId, dia) {
   return (e.chamadas[turmaId][dia] ??= { r: {}, m: {}, g: null, faltas: !!e.aj?.faltasPadrao });
 }
 
+// Sábado e domingo não têm chamada (a não ser que a professora faça mesmo assim).
+export function fimDeSemana(iso) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const w = new Date(a, m - 1, d).getDay();
+  return w === 0 || w === 6;
+}
+export const teveChamada = (c) => Object.values(c?.r || {}).some((r) => r.p);
+
+// Dias anteriores com mensagens que ficaram sem mandar (a professora pode apagar as de um dia).
+// Devolve [{ dia, pendentes: n }], do mais novo ao mais velho (até 60 dias atrás).
+export function diasComPendentes(e, t, menos, hoje, contar) {
+  const dias = e.chamadas[t.id] || {};
+  const limite = new Date(Date.parse(hoje + "T12:00:00") - 60 * 864e5).toISOString().slice(0, 10);
+  return Object.keys(dias).filter((d) => d !== menos && d <= hoje && d >= limite && !dias[d].mApagadas && teveChamada(dias[d]))
+    .sort().reverse().map((d) => ({ dia: d, pendentes: contar(d) })).filter((x) => x.pendentes > 0);
+}
+
 // Dias em que a turma já teve chamada (alguém marcado presente), do mais novo ao mais velho.
 export function diasComChamada(e, turmaId) {
   const dias = e.chamadas[turmaId] || {};
